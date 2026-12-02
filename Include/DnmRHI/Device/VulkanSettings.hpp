@@ -32,6 +32,7 @@ namespace DnmRHI {
         b8 generate_spirv_code_via_glsl:1 = true;
 
         // TODO: just use vulkan things
+        void *user_data_for_callaback_func{};
         void *debug_callback_func{}; // PFN_vkDebugUtilsMessengerCallbackEXT
         VulkanAllocationCallbacks *allocation_callbacks{};
         VulkanVMADeviceMemoryCallbacks *vma_device_memory_callbacks{};

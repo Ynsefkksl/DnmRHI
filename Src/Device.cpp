@@ -11,7 +11,9 @@
 #include <DnmRHI/Semaphore/Semaphore.hpp>
 #include <DnmRHI/Swapchain/Swapchain.hpp>
 #include <DnmRHI/ImageView/ImageView.hpp>
+#include <DnmRHI/Utility/Counter.hpp>
 #include <DnmRHI/Shader/ByteCodeHeader.hpp>
+#include <DnmRHI/DnmRHIShaderModuleSource.hpp>
 
 #include <slang/slang.h>
 #include <slang/slang-com-helper.h>
@@ -330,7 +332,26 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
         }
 
-        return IInit(); 
+        auto result = IInit();
+
+        if (result == Result::eSuccess) {
+            Slang::ComPtr<slang::IBlob> diagnostics_blob;
+
+            Slang::ComPtr<slang::IModule> slang_module; 
+            slang_module = m_compiler_session->loadModuleFromSourceString(
+                "DnmRHI",
+                nullptr,
+                c_Dnm_RHI_Shader_Module.data(),
+                diagnostics_blob.writeRef()
+            );
+
+            if (diagnostics_blob) {
+                Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID(~0), "DnmRHI.slang is broken plase create a issue");
+                return Result::eCompileError;
+            }
+        }
+
+        return result; 
     }
 
     Result Device::WaitIdle() noexcept {
@@ -406,22 +427,33 @@ namespace DnmRHI {
         Slang::ComPtr<slang::IModule> slang_module;
 
         {
-            Slang::ComPtr<slang::IBlob> diagnostics_blob;
-            slang_module = m_compiler_session->loadModuleFromSourceString(
-                desc.module_name.data(), 
-                nullptr, 
-                reinterpret_cast<const char*>(desc.byte_code.data()), 
-                diagnostics_blob.writeRef());
-            if (diagnostics_blob) {
-                // TODO: fix massage ids
-                Message(!slang_module ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCatagory::eShaderCompiler, 
-                    MessageID{0}, std::string_view{static_cast<const char *>(diagnostics_blob->getBufferPointer()), diagnostics_blob->getBufferSize()});
-                if (!slang_module) {
-                    return std::unexpected(Result::eCompileError);
+
+            for (const auto i : Counter(m_compiler_session->getLoadedModuleCount())) {
+                auto *module_ = m_compiler_session->getLoadedModule(i);
+                if (std::string(module_->getName()) == desc.module_name) {
+                    slang_module = module_; 
+                }
+            }
+
+            if (!slang_module) {
+                auto *blob = slang_createBlob(desc.byte_code.data(), desc.byte_code.size());
+    
+                Slang::ComPtr<slang::IBlob> diagnostics_blob;
+                slang_module = m_compiler_session->loadModuleFromSource(
+                    desc.module_name.data(), 
+                    nullptr, 
+                    blob, 
+                    diagnostics_blob.writeRef());
+                if (diagnostics_blob) {
+                    // TODO: fix massage ids
+                    Message(!slang_module ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCatagory::eShaderCompiler, 
+                        MessageID{0}, std::string_view{static_cast<const char *>(diagnostics_blob->getBufferPointer()), diagnostics_blob->getBufferSize()});
+                    if (!slang_module) {
+                        return std::unexpected(Result::eCompileError);
+                    }
                 }
             }
         }
-
         Slang::ComPtr<slang::IEntryPoint> entry_point;
         slang_module->findEntryPointByName(desc.entry_point.data(), entry_point.writeRef());
 

@@ -1,4 +1,4 @@
-#pragma once
+module DnmRHI;
 
 __intrinsic_op(218)
 T __spirvLoadDescriptorFromHeap<T>(uint heap, uint index);
@@ -77,6 +77,7 @@ __DynamicResource<__DynamicResourceKind.Sampler> __DnmRHI_SpirV_Sampler_Set__[];
 [require(spirv)]
 __DynamicResource<__DynamicResourceKind.General> __DnmRHI_SpirV_Resource_Set__[];
 
+[ForceInline]
 T GetBindless<T>(uint index)
     where T : IOpaqueDescriptor, IBindlessDescriptor {
     __target_switch

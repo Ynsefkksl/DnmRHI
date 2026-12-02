@@ -549,7 +549,7 @@ namespace DnmRHI::Vk {
                 .setPfnUserCallback(
                     m_vk_settings.debug_callback_func ? (vk::PFN_DebugUtilsMessengerCallbackEXT)m_vk_settings.debug_callback_func
                         : (vk::PFN_DebugUtilsMessengerCallbackEXT)DebugCallback)
-                .setPUserData(&m_settings.debug_callback)
+                .setPUserData(m_vk_settings.debug_callback_func ? m_vk_settings.user_data_for_callaback_func : (m_settings.debug_callback ? reinterpret_cast<void *>(&m_settings.debug_callback) : nullptr))
                 .setPNext(m_settings.api_validation_layer ? &validataion_features : nullptr)
                 ;
 
