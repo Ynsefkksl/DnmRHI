@@ -123,7 +123,7 @@ namespace DnmRHI {
     static constexpr b8 CheckDesc(Device &device, const ComputePipelineDesc &desc) noexcept {
         b8 is_valid = true;
 
-        if (desc.shader_byte_code.empty()) {
+        if (desc.shader == nullptr) {
             is_valid = false;
         }
         
@@ -153,13 +153,8 @@ namespace DnmRHI {
         {
             ShaderStageFlags stages;
 
-            for (const auto shader : desc.shaders) {
-                if (shader.empty()) {
-                    is_valid = false;
-                    break;
-                }
-
-                const auto *shader_header = reinterpret_cast<const DnmRHI::ShaderByteCodeHeader *>(shader.data());
+            for (const auto &shader : desc.shaders) {
+                const auto *shader_header = reinterpret_cast<const DnmRHI::ShaderByteCodeHeader *>(shader.GetData());
                 if (shader_header->magic != device.ShaderHeaderMagic()) {
                     is_valid = false;
                     break;
@@ -393,7 +388,7 @@ namespace DnmRHI {
         return ICreateImageView(desc_copy);
     }
 
-    ResultOr<std::vector<u8>> Device::CompileShader(const ShaderDesc &desc) noexcept {
+    ResultOr<Shader> Device::CompileShader(const ShaderDesc &desc) noexcept {
         Slang::ComPtr<slang::IModule> slang_module;
 
         {
@@ -465,21 +460,24 @@ namespace DnmRHI {
         Slang::ComPtr<slang::IBlob> code_blob;
         linked_program->getEntryPointCode(0, 0, code_blob.writeRef());
 
-        std::vector<u8> out(code_blob->getBufferSize() + sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator */);
+        const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
+        auto *shader_byte_code = ::operator new(
+            code_blob->getBufferSize() + header_size, 
+            std::align_val_t{16}, 
+            std::nothrow);
 
-        auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(out.data());
+        Shader shader(static_cast<u8 *>(shader_byte_code), code_blob->getBufferSize() + header_size);
+
+        auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(shader_byte_code);
         shader_header->magic = ShaderHeaderMagic();
+        shader_header->byte_code_size = code_blob->getBufferSize();
         shader_header->stage = ToSlangShaderStageFlagBits(entry_point_refl->getStage());
         shader_header->entry_point_name_length = entry_point_name_size;
 
-        std::memcpy(shader_header->entry_point_name, entry_point_refl->getName(), entry_point_name_size);
-        // for null terminator
-        std::memcpy(shader_header->entry_point_name + entry_point_name_size, 0, 1);
+        std::memcpy(shader_header->entry_point_name, entry_point_refl->getName(), entry_point_name_size + 1);
+        std::memcpy(static_cast<u8 *>(shader_byte_code) + header_size, code_blob->getBufferPointer(), code_blob->getBufferSize());
 
-        const u32 total_header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
-        std::memcpy(out.data() + total_header_size, code_blob->getBufferPointer(), code_blob->getBufferSize());
-
-        return out;
+        return shader;
     }
 
     Result Device::WriteUniformBufferDescriptor(u32 index, DnmRHI::Buffer &buffer, Subresource subresource) noexcept {

@@ -2,6 +2,7 @@
 
 #include <DnmRHI/Common/Subresource.hpp>
 #include <DnmRHI/Common/ShaderStages.hpp>
+#include <DnmRHI/Shader/Shader.hpp>
 #include <functional>
 #include <span>
 #include <array>
@@ -149,7 +150,7 @@ namespace DnmRHI {
         [[nodiscard]] ResultOr<Swapchain *> CreateSwapchain(const SwapchainDesc &desc) noexcept;
         [[nodiscard]] ResultOr<ImageView *> CreateImageView(const ImageViewDesc &desc) noexcept;
 
-        [[nodiscard]] ResultOr<std::vector<u8>> CompileShader(const ShaderDesc &desc) noexcept;
+        [[nodiscard]] ResultOr<Shader> CompileShader(const ShaderDesc &desc) noexcept;
 
         Result WriteUniformBufferDescriptor(u32 index, DnmRHI::Buffer &buffer, Subresource subresource) noexcept;
         Result WriteSampledImageDescriptor(u32 index, DnmRHI::ImageView &image_view) noexcept;

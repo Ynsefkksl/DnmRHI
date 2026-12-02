@@ -4,8 +4,8 @@
 
 namespace DnmRHI::Vk {
     ComputePipeline::ComputePipeline(Vk::Device &device, const ComputePipelineDesc &desc) : DnmRHI::ComputePipeline(device, desc)  {
-        const auto *shader_header = reinterpret_cast<const DnmRHI::ShaderByteCodeHeader *>(desc.shader_byte_code.data());
-        const auto shader_byte_code = shader_header->GetShaderByteCode(desc.shader_byte_code);
+        const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*desc.shader);
+        const auto shader_byte_code = shader_header->GetShaderByteCode();
 
         const auto shader_module
             = vk::ShaderModuleCreateInfo{}

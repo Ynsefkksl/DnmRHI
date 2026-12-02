@@ -28,6 +28,7 @@ namespace DnmRHI {
 	using i64 = std::int64_t;
 
 	using b8 = bool;
+	using c8 = char;
 
 	#if defined (__STDCPP_FLOAT32_T__)
 		using f32 = std::float32_t;

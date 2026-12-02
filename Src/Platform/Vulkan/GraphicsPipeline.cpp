@@ -10,9 +10,9 @@ namespace DnmRHI::Vk {
         shader_stages.reserve(desc.shaders.size());
         shader_modules.reserve(desc.shaders.size());
 
-        for (const auto shader : desc.shaders) {
-            const auto *shader_header = reinterpret_cast<const DnmRHI::ShaderByteCodeHeader *>(shader.data());
-            const auto shader_byte_code = shader_header->GetShaderByteCode(shader);
+        for (const auto &shader : desc.shaders) {
+            const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(shader);
+            const auto shader_byte_code = shader_header->GetShaderByteCode();
 
             const auto shader_module 
                 = vk::ShaderModuleCreateInfo{}
