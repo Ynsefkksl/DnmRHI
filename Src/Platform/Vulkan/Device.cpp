@@ -889,6 +889,11 @@ namespace DnmRHI::Vk {
         });
         if (m_vk_device_features.descriptor_heap) {
             options.emplace_back(slang::CompilerOptionEntry {
+                slang::CompilerOptionName::Capability,
+                { slang::CompilerOptionValueKind::Int, m_compiler_global_session->findCapability("spvDescriptorHeapEXT") }
+            });
+
+            options.emplace_back(slang::CompilerOptionEntry {
                 slang::CompilerOptionName::SPIRVResourceHeapStride,
                 { slang::CompilerOptionValueKind::Int, static_cast<int32_t>(m_vk_device_properties.resource_descriptor_size_for_heap) }
             });
