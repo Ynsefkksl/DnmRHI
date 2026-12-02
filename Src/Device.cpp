@@ -511,7 +511,19 @@ namespace DnmRHI {
         u32 entry_point_name_size = strlen(entry_point_refl->getName());
 
         Slang::ComPtr<slang::IBlob> code_blob;
-        linked_program->getEntryPointCode(0, 0, code_blob.writeRef());
+        {
+            Slang::ComPtr<slang::IBlob> diagnostics_blob;
+
+            linked_program->getEntryPointCode(0, 0, code_blob.writeRef(), diagnostics_blob.writeRef());
+            if (diagnostics_blob) {
+                // TODO: fix massage ids
+                Message(!code_blob ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCatagory::eShaderCompiler, 
+                    MessageID{0}, std::string_view{static_cast<const c8 *>(diagnostics_blob->getBufferPointer()), diagnostics_blob->getBufferSize()});
+                if (!code_blob) {
+                    return std::unexpected(Result::eCompileError);
+                }
+            }
+        }
 
         const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
         auto *shader_byte_code = ::operator new(
