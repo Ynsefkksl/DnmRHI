@@ -28,9 +28,6 @@ namespace DnmRHI {
         // TODO: implament this
         b8 no_input_output_16:1 = false;
 
-        // TODO: implament this
-        b8 generate_spirv_code_via_glsl:1 = true;
-
         // TODO: just use vulkan things
         void *user_data_for_callaback_func{};
         void *debug_callback_func{}; // PFN_vkDebugUtilsMessengerCallbackEXT
@@ -43,7 +40,7 @@ namespace DnmRHI {
         constexpr auto &SetNoPageableDeviceLocalMemory(b8 no_pageable_device_local_memory) noexcept { this->no_pageable_device_local_memory = no_pageable_device_local_memory; return *this; }
         constexpr auto &SetNoSwapchainMaintenance1(b8 no_swapchain_maintenance1) noexcept { this->no_swapchain_maintenance1 = no_swapchain_maintenance1; return *this; }
         constexpr auto &SetNoInputOutput16(b8 no_input_output_16) noexcept { this->no_input_output_16 = no_input_output_16; return *this; }
-        constexpr auto &SetGenerateSpirvCodeViaGlsl(b8 generate_spirv_code_via_glsl) noexcept { this->generate_spirv_code_via_glsl = generate_spirv_code_via_glsl; return *this; }
+        constexpr auto &SetUserDataForCallbackFunc(void *user_data_for_callaback_func) noexcept { this->user_data_for_callaback_func = user_data_for_callaback_func; return *this; }
         constexpr auto &SetDebugCallbackFunc(void *debug_callback_func) noexcept { this->debug_callback_func = debug_callback_func; return *this; }
         constexpr auto &SetAllocationCallbacks(VulkanAllocationCallbacks *allocation_callbacks) noexcept { this->allocation_callbacks = allocation_callbacks; return *this; }
         constexpr auto &SetVMADeviceMemoryCallbacks(VulkanVMADeviceMemoryCallbacks *vma_device_memory_callbacks) noexcept { this->vma_device_memory_callbacks = vma_device_memory_callbacks; return *this; }

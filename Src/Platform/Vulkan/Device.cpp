@@ -846,11 +846,7 @@ namespace DnmRHI::Vk {
         });
         options.emplace_back(slang::CompilerOptionEntry {
             slang::CompilerOptionName::EmitSpirvDirectly,
-            { slang::CompilerOptionValueKind::Int, !m_vk_settings.generate_spirv_code_via_glsl }
-        });
-        options.emplace_back(slang::CompilerOptionEntry {
-            slang::CompilerOptionName::EmitSpirvViaGLSL,
-            { slang::CompilerOptionValueKind::Int, m_vk_settings.generate_spirv_code_via_glsl }
+            { slang::CompilerOptionValueKind::Int, true }
         });
         options.emplace_back(slang::CompilerOptionEntry {
             slang::CompilerOptionName::MatrixLayoutColumn,
