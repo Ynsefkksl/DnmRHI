@@ -14,6 +14,7 @@
 #include <DnmRHI/Utility/Counter.hpp>
 #include <DnmRHI/Shader/ByteCodeHeader.hpp>
 #include <DnmRHI/DnmRHIShaderModuleSource.hpp>
+#include <format>
 
 #include <slang/slang.h>
 #include <slang/slang-com-helper.h>
@@ -456,6 +457,12 @@ namespace DnmRHI {
         }
         Slang::ComPtr<slang::IEntryPoint> entry_point;
         slang_module->findEntryPointByName(desc.entry_point.data(), entry_point.writeRef());
+
+        if (!entry_point) {
+            Message(MessageSeverity::eError, MessageCatagory::eShaderCompiler, 
+                MessageID{0}, std::format("entry point not found; entry point: {}", desc.entry_point));
+            return std::unexpected(Result::eCompileError);
+        }
 
         slang::IComponentType *component_types[] = {
             slang_module,
