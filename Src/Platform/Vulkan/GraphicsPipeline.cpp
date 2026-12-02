@@ -11,7 +11,7 @@ namespace DnmRHI::Vk {
         shader_modules.reserve(desc.shaders.size());
 
         for (const auto &shader : desc.shaders) {
-            const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(shader);
+            const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*shader);
             const auto shader_byte_code = shader_header->GetShaderByteCode();
 
             const auto shader_module 

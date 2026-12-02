@@ -160,14 +160,14 @@ namespace DnmRHI {
 
     struct GraphicsPipelineDesc {
         std::string name;
-        std::span<const Shader> shaders;
+        std::span<const Shader *const> shaders;
         RasterizationState rasterization_state;
         ColorOutputState color_output_state;
         DepthStencilState depth_stencil_state;
         
         constexpr auto &SetName(std::string_view name) noexcept { this->name = name; return *this; }
-        constexpr auto &SetShaders(std::span<const Shader> shader_byte_codes) noexcept { this->shaders = shader_byte_codes; return *this; }
-        constexpr auto &SetShaders(std::initializer_list<const Shader> shader_byte_codes) noexcept { this->shaders = shader_byte_codes; return *this; }
+        constexpr auto &SetShaders(std::span<const Shader *const> shader_byte_codes) noexcept { this->shaders = shader_byte_codes; return *this; }
+        constexpr auto &SetShaders(std::initializer_list<Shader *const> shader_byte_codes) noexcept { this->shaders = shader_byte_codes; return *this; }
         constexpr auto &SetRasterizationState(const RasterizationState &state) noexcept { this->rasterization_state = state; return *this; }
         constexpr auto &SetColorOutputState(const ColorOutputState &state) noexcept { this->color_output_state = state; return *this; }
         constexpr auto &SetDepthStencilState(const DepthStencilState &state) noexcept { this->depth_stencil_state = state; return *this; }
