@@ -198,7 +198,7 @@ namespace DnmRHI {
         DeviceInfo m_device_info{};
         DeviceSettings m_settings{};
 
-        slang::ISession *m_compiler_session;
-        slang::IGlobalSession *m_compiler_global_session;
+        slang::ISession *m_compiler_session{};
+        slang::IGlobalSession *m_compiler_global_session{};
     };
 }

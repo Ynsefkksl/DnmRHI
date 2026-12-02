@@ -129,24 +129,24 @@ namespace DnmRHI::Vk {
         void CreateDescriptorManager() noexcept;
         void CreateSlangSession() noexcept;
 
-        vk::detail::DynamicLoader m_dl;
-        vk::Instance m_instance;
-        vk::DebugUtilsMessengerEXT m_debug_messenger;
-        vk::PhysicalDevice m_physical_device;
-        vk::Device m_device;
+        vk::detail::DynamicLoader m_dl{};
+        vk::Instance m_instance{};
+        vk::DebugUtilsMessengerEXT m_debug_messenger{};
+        vk::PhysicalDevice m_physical_device{};
+        vk::Device m_device{};
 
-        vk::Queue m_queues[static_cast<u32>(QueueType::Count)];
-        u32 m_queue_families[static_cast<u32>(QueueType::Count)];
+        vk::Queue m_queues[static_cast<u32>(QueueType::Count)]{};
+        u32 m_queue_families[static_cast<u32>(QueueType::Count)]{};
 
-        VmaAllocator m_vma_allocator;
-        DescriptorManager *m_descriptor_manager;
+        VmaAllocator m_vma_allocator{};
+        DescriptorManager *m_descriptor_manager{};
 
-        VulkanSettings m_vk_settings;
-        DeviceFeatures m_vk_device_features;
-        DeviceProperties m_vk_device_properties;
+        VulkanSettings m_vk_settings{};
+        DeviceFeatures m_vk_device_features{};
+        DeviceProperties m_vk_device_properties{};
 
-        vk::AllocationCallbacks *m_vk_alloc_callbacks;
-        VmaDeviceMemoryCallbacks *m_vma_device_alloc_callbacks;
+        vk::AllocationCallbacks *m_vk_alloc_callbacks{};
+        VmaDeviceMemoryCallbacks *m_vma_device_alloc_callbacks{};
 
         friend DnmRHI::Device *CreateVulkanDevice(const DeviceInfo &device_info, DeviceSettings device_settings, const VulkanSettings &vk_settings);
     };

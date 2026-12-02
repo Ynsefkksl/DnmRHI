@@ -24,9 +24,9 @@ namespace DnmRHI::Vk {
                 case vk::Format::eR8G8B8A8Unorm: return DnmRHI::Format::eR8G8B8A8_Unorm;
             default: std::unreachable();
             }
-        }
+        } 
 
-        [[nodiscard]] static vk::SurfaceKHR CreateVkSurface(vk::Instance instance, const WindowInfo &window) noexcept {
+        [[nodiscard]] static vk::SurfaceKHR CreateVkSurface(vk::Instance instance, const WindowInfo &window, vk::AllocationCallbacks *allocator) noexcept {
             if (window.platform == WindowPlatform::eHeadless)
                 return instance.createHeadlessSurfaceEXT(
                     vk::HeadlessSurfaceCreateInfoEXT{}
@@ -38,18 +38,21 @@ namespace DnmRHI::Vk {
                 case DnmRHI::WindowPlatform::eWin32: return instance.createWin32SurfaceKHR(
                     vk::Win32SurfaceCreateInfoKHR{}
                         .setHwnd(reinterpret_cast<HWND>(window.win32_handle.hwnd))
-                        .setHinstance(reinterpret_cast<HINSTANCE>(window.win32_handle.hinstance))
+                        .setHinstance(reinterpret_cast<HINSTANCE>(window.win32_handle.hinstance)),
+                        allocator
                 );
 #else
                 case DnmRHI::WindowPlatform::eXcb: return instance.createXcbSurfaceKHR(
                     vk::XcbSurfaceCreateInfoKHR{}
                         .setWindow(static_cast<u32>(window.xcb_handle.window))
-                        .setConnection(reinterpret_cast<xcb_connection_t *>(window.xcb_handle.connection))
+                        .setConnection(reinterpret_cast<xcb_connection_t *>(window.xcb_handle.connection)),
+                        allocator
                 );
                 case DnmRHI::WindowPlatform::eWayland: return instance.createWaylandSurfaceKHR(
                     vk::WaylandSurfaceCreateInfoKHR{}
                         .setSurface(reinterpret_cast<wl_surface *>(window.wayland_handle.surface))
-                        .setDisplay(reinterpret_cast<wl_display *>(window.wayland_handle.display))
+                        .setDisplay(reinterpret_cast<wl_display *>(window.wayland_handle.display)),
+                        allocator
                 );
 #endif
             default: assert(DnmRHI::WindowPlatform::eXLib != window.platform && "i forget xcb, probably your problem it is, pls write"); std::unreachable();
@@ -58,7 +61,7 @@ namespace DnmRHI::Vk {
     }
 
     Swapchain::Swapchain(Vk::Device &device, const SwapchainDesc &desc) noexcept : DnmRHI::Swapchain(device, desc) {
-        m_surface = Utility::CreateVkSurface(GetVkDevice.GetInstance(), desc.window);
+        m_surface = Utility::CreateVkSurface(GetVkDevice.GetInstance(), desc.window, GetVkDevice.GetAllocationCallbacks());
         IReCreate(desc.settings);
     }
 
