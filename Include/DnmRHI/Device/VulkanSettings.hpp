@@ -31,9 +31,10 @@ namespace DnmRHI {
         // TODO: implament this
         b8 generate_spirv_code_via_glsl:1 = true;
 
-        void *debug_callback_func; // PFN_vkDebugUtilsMessengerCallbackEXT
-        VulkanAllocationCallbacks *allocation_callbacks;
-        VulkanVMADeviceMemoryCallbacks *vma_device_memory_callbacks;
+        // TODO: just use vulkan things
+        void *debug_callback_func{}; // PFN_vkDebugUtilsMessengerCallbackEXT
+        VulkanAllocationCallbacks *allocation_callbacks{};
+        VulkanVMADeviceMemoryCallbacks *vma_device_memory_callbacks{};
 
         constexpr auto &SetNoDescriptorHeap(b8 no_descriptor_heap) noexcept { this->no_descriptor_heap = no_descriptor_heap; return *this; }
         constexpr auto &SetNoUnifiedImageLayouts(b8 no_unified_image_layouts) noexcept { this->no_unified_image_layouts = no_unified_image_layouts; return *this; }

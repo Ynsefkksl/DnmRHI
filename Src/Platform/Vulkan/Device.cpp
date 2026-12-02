@@ -424,8 +424,11 @@ namespace DnmRHI::Vk {
 
     Device::Device(const DeviceInfo &info, DeviceSettings device_settings, const VulkanSettings &settings) noexcept
     : DnmRHI::Device(info, device_settings), m_vk_settings(settings) {
-        m_vk_alloc_callbacks = new vk::AllocationCallbacks(*reinterpret_cast<vk::AllocationCallbacks *>(settings.allocation_callbacks));
-        m_vma_device_alloc_callbacks = new VmaDeviceMemoryCallbacks(*reinterpret_cast<VmaDeviceMemoryCallbacks *>(settings.vma_device_memory_callbacks));
+        if (settings.allocation_callbacks)
+            m_vk_alloc_callbacks = new vk::AllocationCallbacks(*reinterpret_cast<vk::AllocationCallbacks *>(settings.allocation_callbacks));
+
+        if (settings.vma_device_memory_callbacks)
+            m_vma_device_alloc_callbacks = new VmaDeviceMemoryCallbacks(*reinterpret_cast<VmaDeviceMemoryCallbacks *>(settings.vma_device_memory_callbacks));
     }
 
     Device::~Device() noexcept {
