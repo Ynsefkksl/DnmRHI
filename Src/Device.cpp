@@ -126,6 +126,15 @@ namespace DnmRHI {
         if (desc.shader == nullptr) {
             is_valid = false;
         }
+
+        const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*desc.shader);
+        if (shader_header->magic != device.ShaderHeaderMagic()) {
+            is_valid = false;
+        }
+
+        if (shader_header->entry_point_name_length == 0) {
+            is_valid = false;
+        }
         
         return is_valid;
     }
@@ -153,14 +162,19 @@ namespace DnmRHI {
         {
             ShaderStageFlags stages;
 
-            for (const auto &shader : desc.shaders) {
-                const auto *shader_header = reinterpret_cast<const DnmRHI::ShaderByteCodeHeader *>(shader.GetData());
+            for (const auto *shader : desc.shaders) {
+                if (shader == nullptr) {
+                    is_valid = false;
+                    break;
+                }
+
+                const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*shader);
                 if (shader_header->magic != device.ShaderHeaderMagic()) {
                     is_valid = false;
                     break;
                 }
 
-                if (stages.Has(shader_header->entry_point_name_length == 0)) {
+                if (shader_header->entry_point_name_length == 0) {
                     is_valid = false;
                     break;
                 }
