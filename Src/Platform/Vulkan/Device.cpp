@@ -453,6 +453,7 @@ namespace DnmRHI::Vk {
         CreateDevice(vp_functions);
         CreateVmaAllocator();
         CreateDescriptorManager();
+        CreateSlangSession();
 
         return Result::eSuccess;
     }
