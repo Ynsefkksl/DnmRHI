@@ -8,14 +8,19 @@ namespace DnmRHI {
     static constexpr std::string_view c_Dnm_RHI_Shader_Module = R"(
         module DnmRHI;
 
+        #ifdef DnmRHI_Use_Descriptor_Heap
         __intrinsic_op(218)
+        [require(spvDescriptorHeapEXT)]
         T __spirvLoadDescriptorFromHeap<T>(uint heap, uint index);
 
         __intrinsic_op(221)
+        [require(spvDescriptorHeapEXT)]
         uint __spirvSamplerHeap();
 
         __intrinsic_op(220)
+        [require(spvDescriptorHeapEXT)]
         uint __spirvResourceHeap();
+        #endif
 
         public interface IBindlessDescriptor {};
 
@@ -77,13 +82,15 @@ namespace DnmRHI {
 
         public extension Sampler : IBindlessDescriptor {}
 
-        [vk::binding(0, 0)]
-        [require(spirv)]
-        __DynamicResource<__DynamicResourceKind.Sampler> __DnmRHI_SpirV_Sampler_Set__[];
+        #ifndef DnmRHI_Use_Descriptor_Heap
+            [vk::binding(0, 0)]
+            [require(spirv)]
+            __DynamicResource<__DynamicResourceKind.Sampler> __DnmRHI_SpirV_Sampler_Set__[];
 
-        [vk::binding(0, 1)]
-        [require(spirv)]
-        __DynamicResource<__DynamicResourceKind.General> __DnmRHI_SpirV_Resource_Set__[];
+            [vk::binding(0, 1)]
+            [require(spirv)]
+            __DynamicResource<__DynamicResourceKind.General> __DnmRHI_SpirV_Resource_Set__[];
+        #endif
 
         [ForceInline]
         public T GetBindless<T>(uint index)
@@ -91,18 +98,18 @@ namespace DnmRHI {
             __target_switch
             {
                 case spirv:
-                __target_switch
                 {
-                case spvDescriptorHeapEXT:
+        #ifdef DnmRHI_Use_Descriptor_Heap
                     if (T.kind == DescriptorKind.Sampler)
                         return __spirvLoadDescriptorFromHeap<T>(__spirvSamplerHeap(), index);
                     else
                         return __spirvLoadDescriptorFromHeap<T>(__spirvResourceHeap(), index);
-                default:
+        #else
                     if (T.kind == DescriptorKind.Sampler)
                         return __DnmRHI_SpirV_Sampler_Set__[index].asOpaqueDescriptor<T>();
                     else
                         return __DnmRHI_SpirV_Resource_Set__[index].asOpaqueDescriptor<T>();
+        #endif
                 }
                 case hlsl:
                 {
@@ -121,7 +128,7 @@ namespace DnmRHI {
 
         // TODO: this is bad
         public typealias int_in_out =
-        #ifdef INPUT_OUTPUT_16
+        #ifdef DnmRHI_Input_Output16
             i16;
         #else
             i32;
@@ -150,7 +157,7 @@ namespace DnmRHI {
 
         // TODO: this is bad
         public typealias uint_in_out =
-        #ifdef INPUT_OUTPUT_16
+        #ifdef DnmRHI_Input_Output16
             u16;
         #else
             u32;
@@ -179,7 +186,7 @@ namespace DnmRHI {
 
         // TODO: this is bad
         public typealias fp_in_out =
-        #ifdef INPUT_OUTPUT_16
+        #ifdef DnmRHI_Input_Output16
             f16;
         #else
             f32;

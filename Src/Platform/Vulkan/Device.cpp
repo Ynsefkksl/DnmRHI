@@ -919,9 +919,10 @@ namespace DnmRHI::Vk {
 
         std::vector<slang::PreprocessorMacroDesc> macros;
         if (m_vk_device_features.input_output_16) {
-            macros.push_back(slang::PreprocessorMacroDesc{"INPUT_OUTPUT_16", "1"});
+            macros.push_back(slang::PreprocessorMacroDesc{"DnmRHI_Input_Output16", "1"});
+            if (m_vk_device_features.descriptor_heap)
+                macros.push_back(slang::PreprocessorMacroDesc{"DnmRHI_Use_Descriptor_Heap", "1"});
         }
-
         slang::SessionDesc session_desc{};
         session_desc.preprocessorMacros = macros.data();
         session_desc.preprocessorMacroCount = macros.size();
