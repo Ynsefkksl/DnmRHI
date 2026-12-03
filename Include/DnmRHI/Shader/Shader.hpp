@@ -10,7 +10,8 @@ namespace DnmRHI {
             : m_byte_code(byte_code), m_byte_code_size(byte_code_size) {}
 
         ~Shader() noexcept {
-            delete m_byte_code;
+            if (m_byte_code)
+                delete m_byte_code;
         }
 
         Shader(const Shader &) = delete;
