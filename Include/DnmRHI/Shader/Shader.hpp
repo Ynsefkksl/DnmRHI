@@ -6,7 +6,7 @@ namespace DnmRHI {
     // std::span have some problems
     class Shader {
     public:
-        Shader(const u8 *byte_code, u64 byte_code_size) noexcept
+        explicit Shader(const u8 *byte_code, u64 byte_code_size) noexcept
             : m_byte_code(byte_code), m_byte_code_size(byte_code_size) {}
 
         ~Shader() noexcept {

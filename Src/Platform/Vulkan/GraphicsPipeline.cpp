@@ -14,11 +14,11 @@ namespace DnmRHI::Vk {
             const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*shader);
             const auto shader_byte_code = shader_header->GetShaderByteCode();
 
-            const auto shader_module 
-                = vk::ShaderModuleCreateInfo{}
-                    .setPCode(reinterpret_cast<const u32 *>(shader_byte_code.data()))
-                    .setCodeSize(shader_byte_code.size())
-                    ;
+            const auto &shader_module =shader_modules.emplace_back(
+                vk::ShaderModuleCreateFlags{},
+                shader_byte_code.size(),
+                reinterpret_cast<const u32 *>(shader_byte_code.data())
+            );
 
             shader_stages.emplace_back(
                 vk::PipelineShaderStageCreateFlags{},
