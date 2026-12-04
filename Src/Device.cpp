@@ -322,8 +322,14 @@ namespace DnmRHI {
     }
 
     Device::~Device() {
-        m_compiler_global_session->release();
-        m_compiler_session->release();
+        if (m_compiler_session) {
+            m_compiler_session->release();
+            m_compiler_session = nullptr;
+        }
+        if (m_compiler_global_session) {
+            m_compiler_global_session->release();
+            m_compiler_global_session = nullptr;
+        }
     }
 
     Result Device::Init() noexcept {

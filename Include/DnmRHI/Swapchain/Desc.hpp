@@ -13,23 +13,25 @@ namespace DnmRHI {
         eXLib,
     };
 
-    enum class ColorSpace : u8 {
+    enum class ColorSpaceFlagBit : u8 {
         eLinear,
         eSrgb,
         //TODO: hdr things
     };
+    using ColorSpaceFlags = Flags<ColorSpaceFlagBit>;
 
-    enum class VSync : u8 {
+    enum class VSyncFlagBit : u8 {
         eImmediate,
         eFifo,
         eMailbox, 
         eFifoRelexed,
         eFifoLastestReady
     };
+    using VSyncFlags = Flags<VSyncFlagBit>;
     
     // TODO: write consturcter and helper funcs
     struct WindowInfo {
-        WindowPlatform platform;
+        WindowPlatform platform{WindowPlatform::eHeadless};
         union {
             struct Win32 {
                 void *hinstance;
@@ -73,26 +75,43 @@ namespace DnmRHI {
         }
     };
 
+    struct SwapchainCapabilities {
+        VSyncFlags supported_vsync;
+        ColorSpaceFlags supported_color_space;
+        ImageFlags supported_image_flags;
+        u32 min_image_count;
+        u32 max_image_count;
+        Extent2D min_extent;
+        Extent2D max_extent;
+    };
+
     struct SwapchainSettings {
-        VSync vsync;
-        ColorSpace color_space;
+        VSyncFlagBit vsync;
+        ColorSpaceFlagBit color_space;
         ImageFlags image_flags;
-        // TODO: maybe it not be a good idea to add a flag for triple buffering
-        b8 triple_buffering; // false is double buffering, some drivers requires triple buffers in this situation false value override as triple buffers
+        u32 image_count;
+        Extent2D extent;
     
-        constexpr auto &SetVSync(VSync vsync) noexcept { this->vsync = vsync; return *this; }
-        constexpr auto &SetColorSpace(ColorSpace color_space) noexcept { this->color_space = color_space; return *this; }
+        constexpr auto &SetVSync(VSyncFlagBit vsync) noexcept { this->vsync = vsync; return *this; }
+        constexpr auto &SetColorSpace(ColorSpaceFlagBit color_space) noexcept { this->color_space = color_space; return *this; }
         constexpr auto &SetImageFlags(ImageFlags image_flags) noexcept { this->image_flags = image_flags; return *this; }
-        constexpr auto &SetTripleBuffer(b8 triple_buffering) noexcept { this->triple_buffering = triple_buffering; return *this; }
+        constexpr auto &SetExtent(Extent2D extent) noexcept { this->extent = extent; return *this; }
+        constexpr auto &SetImageCount(u32 image_count) noexcept { this->image_count = image_count; return *this; }
     };
 
     struct SwapchainDesc {
         std::string name{};
-        WindowInfo window;
-        SwapchainSettings settings;
+        WindowInfo window{};
 
         constexpr auto &SetName(std::string_view name) noexcept { this->name = name; return *this; }
         constexpr auto &SetWindow(const WindowInfo &window) noexcept { this->window = window; return *this; }
-        constexpr auto &SetSettings(SwapchainSettings settings) noexcept { this->settings = settings; return *this; }
     };
 }
+
+template <> struct DnmRHI::FlagTraits<DnmRHI::ColorSpaceFlagBit> {
+    static constexpr b8 is_bitmask = true;
+};
+
+template <> struct DnmRHI::FlagTraits<DnmRHI::VSyncFlagBit> {
+    static constexpr b8 is_bitmask = true;
+};

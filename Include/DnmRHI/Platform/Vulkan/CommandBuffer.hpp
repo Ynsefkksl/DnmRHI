@@ -9,9 +9,10 @@
 namespace DnmRHI::Vk {
     class CommandBuffer final : public DnmRHI::CommandBuffer {
     public:
-        explicit CommandBuffer(Vk::Device &device, const CommandBufferDesc &desc) noexcept;
+        explicit CommandBuffer(Vk::Device &device, const CommandBufferDesc &desc, vk::CommandPool command_pool, vk::CommandBuffer command_buffer) noexcept 
+            : DnmRHI::CommandBuffer(device, desc), c_command_pool(command_pool), c_command_buffer(command_buffer) {}
         virtual ~CommandBuffer() noexcept override {
-            GetVkDevice.GetDevice().destroy(m_command_pool, GetVkDevice.GetAllocationCallbacks());
+            GetVkDevice.GetDevice().destroy(c_command_pool, GetVkDevice.GetAllocationCallbacks());
         }
 
         virtual Result IBegin(bool one_time_submit) noexcept override;
@@ -64,8 +65,8 @@ namespace DnmRHI::Vk {
         virtual Result IBeginDebugMarker(std::string_view name, std::array<u8, 4> color) noexcept override;
         virtual Result IEndDebugMarker() noexcept override;
 
-        [[nodiscard]] auto GetCommandBuffer() const noexcept { return m_command_buffer; }
-        [[nodiscard]] auto GetCommandPool() const noexcept { return m_command_pool; }
+        [[nodiscard]] auto GetCommandBuffer() const noexcept { return c_command_buffer; }
+        [[nodiscard]] auto GetCommandPool() const noexcept { return c_command_pool; }
 
         [[nodiscard]] auto GetUsedSwapchainImages() const noexcept { return std::span(m_used_swapchain_images); }
     private:
@@ -74,7 +75,7 @@ namespace DnmRHI::Vk {
             if (image->GetDesc().flags.Has(ImageFlagBit::eStorage)) return vk::ImageLayout::eGeneral;
             if (m_image_layouts.contains(vk_image))
                 return m_image_layouts.at(vk_image)[stencil];
-            return vk_image->c_DefaultLayout;
+            return vk_image->c_default_layout;
         }
 
         void SetImageLayout(const Vk::Image *image, vk::ImageLayout layout, bool stencil = false) noexcept {
@@ -99,8 +100,8 @@ namespace DnmRHI::Vk {
 
         void InternalBarrier();
 
-        vk::CommandBuffer m_command_buffer;
-        vk::CommandPool m_command_pool;
+        const vk::CommandBuffer c_command_buffer;
+        const vk::CommandPool c_command_pool;
 
         // 1. layout for color/depth, 2. layout for stencil
         std::unordered_map<const Vk::Image *, std::array<vk::ImageLayout, 2>> m_image_layouts;

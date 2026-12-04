@@ -6,13 +6,14 @@
 namespace DnmRHI::Vk {
     class GraphicsPipeline final : public DnmRHI::GraphicsPipeline {
     public:
-        explicit GraphicsPipeline(Vk::Device &device, const GraphicsPipelineDesc &desc);
+        explicit GraphicsPipeline(Vk::Device &device, const GraphicsPipelineDesc &desc, vk::Pipeline pipeline) noexcept
+            : DnmRHI::GraphicsPipeline(device, desc) , c_pipeline(pipeline) {}
         virtual ~GraphicsPipeline() override { 
-            GetVkDevice.GetDevice().destroy(m_pipeline, GetVkDevice.GetAllocationCallbacks()); 
+            GetVkDevice.GetDevice().destroy(c_pipeline, GetVkDevice.GetAllocationCallbacks()); 
         }
 
-        [[nodiscard]] auto GetPipeline() const noexcept { return m_pipeline; }
+        [[nodiscard]] auto GetPipeline() const noexcept { return c_pipeline; }
     private:
-        vk::Pipeline m_pipeline;
+        const vk::Pipeline c_pipeline;
     };
 };

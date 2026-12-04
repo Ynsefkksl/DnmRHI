@@ -8,11 +8,11 @@
 namespace DnmRHI {
     struct BufferDesc {
         std::string name;
-        u32 size;
-        u16 align;
-        BufferFlags flags;
-        HostMemoryAccess host_memory_usage;
-        MemoryType memory_type;
+        u32 size{};
+        u16 align{};
+        BufferFlags flags{};
+        HostMemoryAccess host_memory_usage{};
+        MemoryType memory_type{MemoryType::eAuto};
         
         constexpr auto &SetName(std::string_view name) noexcept { this->name = name; return *this; }
         constexpr auto &SetSize(u32 size) noexcept { this->size = size; return *this; }

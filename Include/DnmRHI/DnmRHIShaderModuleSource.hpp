@@ -9,17 +9,14 @@ namespace DnmRHI {
         module DnmRHI;
 
         #ifdef DnmRHI_Use_Descriptor_Heap
-        __intrinsic_op(218)
-        [require(spvDescriptorHeapEXT)]
-        T __spirvLoadDescriptorFromHeap<T>(uint heap, uint index);
+            __intrinsic_op(218)
+            T __spirvLoadDescriptorFromHeap<T>(uint heap, uint index);
 
-        __intrinsic_op(221)
-        [require(spvDescriptorHeapEXT)]
-        uint __spirvSamplerHeap();
+            __intrinsic_op(221)
+            uint __spirvSamplerHeap();
 
-        __intrinsic_op(220)
-        [require(spvDescriptorHeapEXT)]
-        uint __spirvResourceHeap();
+            __intrinsic_op(220)
+            uint __spirvResourceHeap();
         #endif
 
         public interface IBindlessDescriptor {};

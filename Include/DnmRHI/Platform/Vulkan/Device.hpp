@@ -6,8 +6,8 @@
 #include <DnmRHI/Device/VulkanSettings.hpp>
 #include <DnmRHI/Platform/Vulkan/ToVk.hpp>
 
-#define SET_DEBUG_NAME_VK_OBJECT(device, object, debug_name) if (VULKAN_HPP_DEFAULT_DISPATCHER.vkSetDebugUtilsObjectNameEXT && debug_name) device.setDebugUtilsObjectNameEXT( \
-    vk::DebugUtilsObjectNameInfoEXT{object.objectType, reinterpret_cast<const uint64_t&>(object), debug_name});
+#define SET_DEBUG_NAME_VK_OBJECT(device, object, debug_name) do { if (VULKAN_HPP_DEFAULT_DISPATCHER.vkSetDebugUtilsObjectNameEXT && debug_name) { [[maybe_unused]] auto _ = device.setDebugUtilsObjectNameEXT( \
+    vk::DebugUtilsObjectNameInfoEXT{object.objectType, reinterpret_cast<const uint64_t&>(object), debug_name}); } } while(0);
 
 #define TO_C_PTR(vk_obj) reinterpret_cast<decltype(vk_obj)::NativeType *>(&vk_obj)
 #define TO_C_CONST_PTR(vk_obj) reinterpret_cast<const PureType<decltype(vk_obj)>::NativeType *>(&vk_obj)
@@ -123,6 +123,7 @@ namespace DnmRHI::Vk {
             return m_vk_device_properties.sample_map[static_cast<u8>(sample)];
         }
     private:
+        // TODO: these func should be return Result
         void CreateInstance(const VpFunctions &vp_functions) noexcept;
         void CreateDevice(const VpFunctions &vp_functions) noexcept;
         void CreateVmaAllocator() noexcept;
@@ -139,7 +140,7 @@ namespace DnmRHI::Vk {
         u32 m_queue_families[static_cast<u32>(QueueType::Count)]{};
 
         VmaAllocator m_vma_allocator{};
-        DescriptorManager *m_descriptor_manager{};
+        const DescriptorManager *m_descriptor_manager{};
 
         VulkanSettings m_vk_settings{};
         DeviceFeatures m_vk_device_features{};

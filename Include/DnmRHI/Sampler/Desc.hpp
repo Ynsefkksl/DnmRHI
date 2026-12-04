@@ -10,13 +10,13 @@ namespace DnmRHI {
         f32 max_lod = 1000.f;
         f32 min_lod = 0.f;
         f32 mip_lod_bias = 0.f;
-        SamplerAddressMode address_mode_u;
-        SamplerAddressMode address_mode_v;
-        SamplerAddressMode address_mode_w;
-        FilterType min_filter_type;
-        FilterType mag_filter_type;
-        FilterType mip_filter_type;
-        CompareOp compare_op;
+        SamplerAddressMode address_mode_u{};
+        SamplerAddressMode address_mode_v{};
+        SamplerAddressMode address_mode_w{};
+        FilterType min_filter_type{};
+        FilterType mag_filter_type{};
+        FilterType mip_filter_type{};
+        CompareOp compare_op{};
 
         constexpr auto &SetAnisotropy(f32 anisotropy) noexcept { this->anisotropy = anisotropy; return *this; }
         constexpr auto &SetMaxLod(f32 max_lod) noexcept { this->max_lod = max_lod; return *this; }

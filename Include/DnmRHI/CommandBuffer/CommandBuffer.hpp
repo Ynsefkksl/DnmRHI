@@ -307,7 +307,7 @@ namespace DnmRHI {
 
     class CommandBuffer : public Object {
     protected:
-        explicit CommandBuffer(Device &device, const CommandBufferDesc &desc) noexcept : m_desc(desc), Object(device, ObjectType::eCommandBuffer) {}
+        explicit CommandBuffer(Device &device, const CommandBufferDesc &desc) noexcept : c_desc(desc), Object(device, ObjectType::eCommandBuffer) {}
     public:
         Result Begin(bool one_time_submit) noexcept;
         Result End() noexcept;
@@ -380,7 +380,7 @@ namespace DnmRHI {
         Result BeginDebugMarker(std::string_view name, std::array<u8, 4> color) noexcept;
         Result EndDebugMarker() noexcept;
 
-        [[nodiscard]] const auto &GetDesc() const noexcept { return m_desc; }
+        [[nodiscard]] const auto &GetDesc() const noexcept { return c_desc; }
     protected:
         virtual Result IBegin(bool one_time_submit) noexcept = 0;
         virtual Result IEnd() noexcept = 0;
@@ -432,7 +432,7 @@ namespace DnmRHI {
         virtual Result IBeginDebugMarker(std::string_view name, std::array<u8, 4> color) noexcept = 0;
         virtual Result IEndDebugMarker() noexcept = 0;
 
-        const CommandBufferDesc m_desc;
+        const CommandBufferDesc c_desc;
         std::vector<DnmRHI::Object *> m_used_objects;
         bool m_open{};
         bool m_in_render_pass{};

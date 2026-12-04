@@ -6,6 +6,7 @@
 #include <DnmRHI/Platform/Vulkan/CommandBuffer.hpp>
 #include <DnmRHI/Platform/Vulkan/Swapchain.hpp>
 #include <DnmRHI/Platform/Vulkan/ImageView.hpp>
+#include <DnmRHI/Shader/ByteCodeHeader.hpp>
 #include <vulkan/vulkan_profiles.h>
 
 #include <slang/slang.h>
@@ -96,7 +97,7 @@ namespace DnmRHI {
         > chain;
         auto& f2 = chain.get<vk::PhysicalDeviceFeatures2>();
 
-        auto available = physical_device.enumerateDeviceExtensionProperties();
+        auto available = physical_device.enumerateDeviceExtensionProperties().value;
         auto hasExt = [&](const std::string& name) {
             return std::any_of(available.begin(), available.end(), [&](auto& a) {
                 return name == a.extensionName; });
@@ -167,7 +168,8 @@ namespace DnmRHI {
                 .setPEnabledExtensionNames(extension_names)
                 ;
 
-        return physical_device.createDevice(device_create_info, allocation_callbacks);
+        const auto device_or_res = physical_device.createDevice(device_create_info, allocation_callbacks);
+        return device_or_res.has_value() ? device_or_res.value : VK_NULL_HANDLE;
     }
 
     [[nodiscard]] ResultOr<Device *> CreateVulkanDevice(const DeviceInfo &device_info, DeviceSettings device_settings, const VulkanSettings &vk_settings) noexcept {
@@ -339,7 +341,7 @@ namespace DnmRHI {
         const auto supported_blocks = GetSupportedBlocks(block_properties, supported);
         // if instance has no surface ext return null
         {
-            const auto extensions = vk::enumerateInstanceExtensionProperties(nullptr, query_dispatcher);
+            const auto extensions = vk::enumerateInstanceExtensionProperties(nullptr, query_dispatcher).value;
 
             auto surface_exts = GetSurfaceExtensions(extensions);
 
@@ -369,7 +371,7 @@ namespace DnmRHI {
         if (result != VK_SUCCESS) return {};
 
         std::vector<DeviceInfo> device_infos;
-        const auto devices = instance.enumeratePhysicalDevices(query_dispatcher);
+        const auto devices = instance.enumeratePhysicalDevices(query_dispatcher).value;
 
         for (const auto device : devices) {
             u32 device_block_count{};
@@ -402,9 +404,9 @@ namespace DnmRHI::Vk {
                                 vk::DebugUtilsMessageTypeFlagsEXT message_types,
                                 const vk::DebugUtilsMessengerCallbackDataEXT *callback_data,
                                 void *user_data) {
-        constexpr auto unnecessary_messages = std::array{306759332, 2132353751, 2132353751, -2030147807, 601872502, 615892639, 1734198062};
-        for (const i32 i : unnecessary_messages)
-            if (callback_data->messageIdNumber == i) return vk::False;
+        // constexpr auto unnecessary_messages = std::array{306759332, 2132353751, 2132353751, -2030147807, 601872502, 615892639, 1734198062};
+        // for (const i32 i : unnecessary_messages)
+        //     if (callback_data->messageIdNumber == i) return vk::False;
 
         if (user_data) {
             MessageSeverity severity{};
@@ -432,7 +434,7 @@ namespace DnmRHI::Vk {
     }
 
     Device::~Device() noexcept {
-        if (m_device) GetDevice().waitIdle();
+        if (m_device) [[maybe_unused]] auto _ = GetDevice().waitIdle();
 
         if (m_descriptor_manager) delete m_descriptor_manager;
         if (m_vma_allocator) vmaDestroyAllocator(m_vma_allocator);
@@ -459,7 +461,8 @@ namespace DnmRHI::Vk {
     }
 
     Result Device::IWaitIdle() noexcept {
-        GetDevice().waitIdle();
+        if (GetDevice().waitIdle() != vk::Result::eSuccess)
+            return Result::eUnknown;
         return Result::eSuccess;
     }
 
@@ -475,7 +478,7 @@ namespace DnmRHI::Vk {
         vpGetInstanceProfileVariantsSupport(vp_functions, nullptr, &c_Vp_Profile, &supported, &block_count, block_properties.data());
         auto supported_blocks = GetSupportedBlocks(block_properties, supported);
 
-        extensions.insert_range(extensions.end(), GetSurfaceExtensions(vk::enumerateInstanceExtensionProperties(nullptr)));
+        extensions.insert_range(extensions.end(), GetSurfaceExtensions(vk::enumerateInstanceExtensionProperties(nullptr).value));
 
         for (const auto *ext : extensions) {
             const std::string name(ext);
@@ -501,7 +504,7 @@ namespace DnmRHI::Vk {
             if (debug_utils_it == supported_blocks.end()) return;
 
             b8 validation_layer_supported;
-            for (const auto &prop : vk::enumerateInstanceLayerProperties())
+            for (const auto &prop : vk::enumerateInstanceLayerProperties().value)
                 if (std::string(prop.layerName) == "VK_LAYER_KHRONOS_validation") validation_layer_supported = true;
 
             if (!validation_layer_supported) return;
@@ -571,11 +574,18 @@ namespace DnmRHI::Vk {
 
         VULKAN_HPP_DEFAULT_DISPATCHER.init(m_instance);
 
-        if (GetSettings().api_validation_layer) m_debug_messenger = m_instance.createDebugUtilsMessengerEXT(debug_create_info, GetAllocationCallbacks());
+        if (GetSettings().api_validation_layer) {
+            const auto debug_messenger_or_res = m_instance.createDebugUtilsMessengerEXT(debug_create_info, GetAllocationCallbacks());
+            if (debug_messenger_or_res.result != vk::Result::eSuccess) {
+                Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create debug messenger");
+                return;
+            }
+            m_debug_messenger = debug_messenger_or_res.value;
+        }
     }
 
     void Device::CreateDevice(const VpFunctions &vp_functions) noexcept {
-        for (const auto device : m_instance.enumeratePhysicalDevices()) {
+        for (const auto device : m_instance.enumeratePhysicalDevices().value) {
             vk::PhysicalDeviceVulkan11Properties vk11{};
             vk::PhysicalDeviceProperties2 properties{};
             properties.pNext = &vk11;
@@ -829,10 +839,22 @@ namespace DnmRHI::Vk {
     }
 
     void Device::CreateDescriptorManager() noexcept {
-        m_descriptor_manager =
-            m_vk_device_features.descriptor_heap ?
-            static_cast<DescriptorManager *>(new DescriptorManagerHeap(*this))
-            : static_cast<DescriptorManager *>(new DescriptorManagerBuffer(*this));
+        if (m_vk_device_features.descriptor_heap) {
+            const auto manager_or_result = DescriptorManagerHeap::Create(*this);
+            if (!manager_or_result) {
+                Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create descriptor manager");
+                return;
+            }
+            m_descriptor_manager = manager_or_result.value();
+        }
+        else {
+            const auto manager_or_result = DescriptorManagerBuffer::Create(*this);
+            if (!manager_or_result) {
+                Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create descriptor manager");
+                return;
+            }
+            m_descriptor_manager = manager_or_result.value();
+        }
     }
 
     void Device::CreateSlangSession() noexcept {
@@ -845,8 +867,16 @@ namespace DnmRHI::Vk {
             { slang::CompilerOptionValueKind::Int, 3 * !GetSettings().shader_debug }
         });
         options.emplace_back(slang::CompilerOptionEntry {
+            slang::CompilerOptionName::VulkanUseEntryPointName,
+            { slang::CompilerOptionValueKind::Int, 1 }
+        });
+        options.emplace_back(slang::CompilerOptionEntry {
             slang::CompilerOptionName::EmitSpirvDirectly,
-            { slang::CompilerOptionValueKind::Int, true }
+            { slang::CompilerOptionValueKind::Int, 1 }
+        });
+        options.emplace_back(slang::CompilerOptionEntry {
+            slang::CompilerOptionName::ForceCLayout,
+            { slang::CompilerOptionValueKind::Int, 1 }
         });
         options.emplace_back(slang::CompilerOptionEntry {
             slang::CompilerOptionName::MatrixLayoutColumn,
@@ -883,10 +913,6 @@ namespace DnmRHI::Vk {
                 { slang::CompilerOptionValueKind::Int, SLANG_LINE_DIRECTIVE_MODE_NONE }
             });
         }
-        options.emplace_back(slang::CompilerOptionEntry {
-            slang::CompilerOptionName::GLSLForceScalarLayout,
-            { slang::CompilerOptionValueKind::Int, 1 }
-        });
         if (m_vk_device_features.descriptor_heap) {
             options.emplace_back(slang::CompilerOptionEntry {
                 slang::CompilerOptionName::Capability,
@@ -913,16 +939,16 @@ namespace DnmRHI::Vk {
         slang::TargetDesc target_desc{};
         target_desc.compilerOptionEntries = options.data();
         target_desc.compilerOptionEntryCount = options.size();
-        target_desc.forceGLSLScalarBufferLayout = true;
         target_desc.format = SLANG_SPIRV;
         target_desc.profile = m_compiler_global_session->findProfile("sm_6_7");
 
         std::vector<slang::PreprocessorMacroDesc> macros;
-        if (m_vk_device_features.input_output_16) {
+        if (m_vk_device_features.input_output_16)
             macros.push_back(slang::PreprocessorMacroDesc{"DnmRHI_Input_Output16", "1"});
-            if (m_vk_device_features.descriptor_heap)
-                macros.push_back(slang::PreprocessorMacroDesc{"DnmRHI_Use_Descriptor_Heap", "1"});
-        }
+
+        if (m_vk_device_features.descriptor_heap)
+            macros.push_back(slang::PreprocessorMacroDesc{"DnmRHI_Use_Descriptor_Heap", "1"});
+
         slang::SessionDesc session_desc{};
         session_desc.preprocessorMacros = macros.data();
         session_desc.preprocessorMacroCount = macros.size();
@@ -933,48 +959,481 @@ namespace DnmRHI::Vk {
     }
 
     ResultOr<DnmRHI::Buffer *> Device::ICreateBuffer(const BufferDesc &desc) noexcept {
-        return new Buffer(*this, desc);
+        vk::BufferUsageFlags usage_flags{};
+
+        if (desc.flags.Has(BufferFlagBit::eConditional))
+            usage_flags |= vk::BufferUsageFlagBits::eConditionalRenderingEXT;
+        if (desc.flags.Has(BufferFlagBit::eIndex))
+            usage_flags |= vk::BufferUsageFlagBits::eIndexBuffer;
+        if (desc.flags.Has(BufferFlagBit::eIndirect))
+            usage_flags |= vk::BufferUsageFlagBits::eIndirectBuffer;
+        if (desc.flags.Has(BufferFlagBit::eStorage))
+            usage_flags |= {vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eShaderDeviceAddress};
+        if (desc.flags.Has(BufferFlagBit::eUniform))
+            usage_flags |= vk::BufferUsageFlagBits::eUniformBuffer;
+        if (desc.flags.Has(BufferFlagBit::eCopySrc))
+            usage_flags |= vk::BufferUsageFlagBits::eTransferSrc;
+        if (desc.flags.Has(BufferFlagBit::eCopyDst))
+            usage_flags |= vk::BufferUsageFlagBits::eTransferDst;
+
+        const auto create_info
+            = vk::BufferCreateInfo{}
+                .setSize(desc.size)
+                .setUsage(usage_flags)
+                .setSharingMode(vk::SharingMode::eConcurrent)
+                ;
+
+        VmaAllocationCreateInfo alloc_create_info{};
+        if (desc.host_memory_usage != HostMemoryAccess::eNone) {
+            alloc_create_info.requiredFlags = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+            alloc_create_info.flags |= VMA_ALLOCATION_CREATE_MAPPED_BIT;
+            alloc_create_info.flags |= (desc.host_memory_usage == HostMemoryAccess::eWrite) ? VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT : VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
+        }
+
+        if (desc.memory_type == MemoryType::eDevice)
+            alloc_create_info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        else if (desc.memory_type == MemoryType::eHost)
+            alloc_create_info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
+        else
+            alloc_create_info.usage = VMA_MEMORY_USAGE_AUTO;
+
+        vk::Buffer buffer{};
+        VmaAllocation alloc{};
+        VmaAllocationInfo alloc_info{};
+        VkResult res{};
+        // TODO: handle result
+        if (desc.align == 0)
+            res = vmaCreateBuffer(GetAllocator(), (VkBufferCreateInfo *)&create_info, &alloc_create_info, (VkBuffer *)&buffer, &alloc, &alloc_info);
+        else
+            res = vmaCreateBufferWithAlignment(GetAllocator(), (VkBufferCreateInfo *)&create_info, &alloc_create_info, desc.align, (VkBuffer *)&buffer, &alloc, &alloc_info);
+
+        if (res != VK_SUCCESS) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to create buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
+            return std::unexpected{Vk_To(vk::Result(res))};
+        }
+
+        u8 *const mapped_ptr = (desc.host_memory_usage != HostMemoryAccess::eNone) ? static_cast<u8 *>(alloc_info.pMappedData) : nullptr;
+        const u64 device_address = (create_info.usage & vk::BufferUsageFlagBits::eShaderDeviceAddress) ? GetDevice().getBufferAddress(buffer) : u64{};
+
+        return new Buffer(*this, desc, buffer, alloc, mapped_ptr, device_address);
     }
     ResultOr<DnmRHI::Image *> Device::ICreateImage(const ImageDesc &desc) noexcept {
-        return new Image(*this, desc);
+        VmaAllocationCreateInfo alloc_create_info{};
+        alloc_create_info.usage = VMA_MEMORY_USAGE_AUTO;
+
+        vk::ImageCreateFlags flags{};
+        if ((desc.type == DnmRHI::ImageType::e2D) && (desc.extent.depth % 6) == 0) flags |= vk::ImageCreateFlagBits::eCubeCompatible;
+        if (desc.type == DnmRHI::ImageType::e3D) flags |= vk::ImageCreateFlagBits::e2DArrayCompatible;
+
+        std::set<u32> queue_families_set;
+        if (desc.flags.Has(DnmRHI::ImageFlagBit::eGeneralQueue)) queue_families_set.emplace(GetGeneralQueueFamilyIndex());
+        if (desc.flags.Has(DnmRHI::ImageFlagBit::eComputeQueue)) queue_families_set.emplace(GetComputeQueueFamilyIndex());
+        if (desc.flags.Has(DnmRHI::ImageFlagBit::eCopyQueue)) queue_families_set.emplace(GetCopyQueueFamilyIndex());
+
+        std::vector<u32> queue_families(queue_families_set.begin(), queue_families_set.end());
+
+        const auto image_create_info
+            = vk::ImageCreateInfo{}
+                .setImageType(To_Vk(desc.type))
+                .setFormat(To_Vk(desc.format))
+                .setInitialLayout(vk::ImageLayout::eUndefined)
+                .setExtent({desc.extent.width, desc.extent.height, desc.type == DnmRHI::ImageType::e3D ? desc.extent.depth : 1u})
+                .setMipLevels(desc.mipmap_count)
+                .setArrayLayers(desc.type != DnmRHI::ImageType::e3D ? desc.extent.depth : 1)
+                .setSamples(GetSamples(desc.sample_count))
+                .setTiling(vk::ImageTiling::eOptimal)
+                .setUsage(To_Vk(desc.flags, IsColorFormat(desc.format)))
+                .setSharingMode((queue_families_set.size() > 1) ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive)
+                .setQueueFamilyIndices(queue_families)
+                ;
+
+        vk::Image image{};
+        VmaAllocation allocation{};
+        const auto res = vmaCreateImage(GetAllocator(), TO_C_CONST_PTR(image_create_info), &alloc_create_info, TO_C_PTR(image), &allocation, nullptr);
+
+        if (res != VK_SUCCESS) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to create image, vk::Result: {}", vk::to_string(vk::Result(res))));
+            return std::unexpected{Vk_To(vk::Result(res))};
+        }
+
+        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetDevice(), image, desc.name.data());
+
+        return new Image(*this, desc, image, allocation);
     }
     ResultOr<DnmRHI::CommandBuffer *> Device::ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept {
-        return new CommandBuffer(*this, desc);
+        const auto cmd_pool_or_result = GetDevice().createCommandPool(
+            vk::CommandPoolCreateInfo(
+                vk::CommandPoolCreateFlagBits{}, 
+                GetQueueFamilyIndex(desc.queue_type)), GetAllocationCallbacks());
+
+        if (!cmd_pool_or_result.has_value()) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to create command pool, vk::Result: {}", vk::to_string(cmd_pool_or_result.result)));
+            return std::unexpected{Vk_To(cmd_pool_or_result.result)};
+        }
+
+        const auto command_pool = cmd_pool_or_result.value;
+
+        const auto cmd_buffers_or_result = GetDevice().allocateCommandBuffers(
+            vk::CommandBufferAllocateInfo(
+                command_pool, 
+                To_Vk(desc.type), 
+                1));
+
+        if (!cmd_buffers_or_result.has_value()) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to create command buffer, vk::Result: {}", vk::to_string(cmd_buffers_or_result.result)));
+            return std::unexpected{Vk_To(cmd_buffers_or_result.result)};
+        }
+
+        const auto command_buffer = cmd_buffers_or_result.value[0];
+
+        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetDevice(), command_pool, std::format("{} (command pool)", desc.name).c_str());
+        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetDevice(), command_buffer, std::format("{} (command buffer)", desc.name).c_str());
+
+        return new CommandBuffer(*this, desc, command_pool, command_buffer);
     }
     ResultOr<DnmRHI::GraphicsPipeline *> Device::ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept {
-        return new GraphicsPipeline(*this, desc);
+        std::vector<vk::ShaderModuleCreateInfo> shader_modules;
+        std::vector<vk::PipelineShaderStageCreateInfo> shader_stages;
+        shader_stages.reserve(desc.shaders.size());
+        shader_modules.reserve(desc.shaders.size());
+
+        for (const auto &shader : desc.shaders) {
+            const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*shader);
+            const auto shader_byte_code = shader_header->GetShaderByteCode();
+
+            const auto &shader_module = shader_modules.emplace_back(
+                vk::ShaderModuleCreateFlags{},
+                shader_byte_code.size(),
+                reinterpret_cast<const u32 *>(shader_byte_code.data())
+            );
+
+            shader_stages.emplace_back(
+                vk::PipelineShaderStageCreateFlags{},
+                To_Vk(shader_header->stage), 
+                VK_NULL_HANDLE,
+                shader_header->GetShaderEntryPointName().data(), 
+                nullptr, 
+                &shader_module);
+        }
+
+        std::vector<vk::PipelineColorBlendAttachmentState> attachments;
+        for (const auto &attachment : desc.color_output_state.color_attachment_formats)
+            attachments.push_back(
+                vk::PipelineColorBlendAttachmentState{}
+                    .setBlendEnable(attachment.blend_enable)
+                    .setDstColorBlendFactor(To_Vk(attachment.dst_color_blend_factor))
+                    .setSrcColorBlendFactor(To_Vk(attachment.src_color_blend_factor))
+                    .setDstAlphaBlendFactor(To_Vk(attachment.dst_alpha_blend_factor))
+                    .setSrcAlphaBlendFactor(To_Vk(attachment.src_alpha_blend_factor))
+                    .setColorBlendOp(To_Vk(attachment.color_blend_op))
+                    .setAlphaBlendOp(To_Vk(attachment.alpha_blend_op))
+                    .setColorWriteMask(To_Vk(attachment.color_write_mask))
+            );
+
+        const auto color_blend_state_create_info
+            = vk::PipelineColorBlendStateCreateInfo{}
+                .setAttachments(attachments)
+                ;
+
+        const auto depth_stencil_state_create_info
+            = vk::PipelineDepthStencilStateCreateInfo{}
+                .setDepthTestEnable(desc.depth_stencil_state.depth_test_enable)
+                .setDepthWriteEnable(desc.depth_stencil_state.depth_write_enable)
+                .setDepthCompareOp(To_Vk(desc.depth_stencil_state.depth_test_compare_op))
+                .setStencilTestEnable(desc.depth_stencil_state.stencil_test_enable)
+                .setFront(vk::StencilOpState{}
+                    .setFailOp(To_Vk(desc.depth_stencil_state.stencil_front_op.fail_op))
+                    .setPassOp(To_Vk(desc.depth_stencil_state.stencil_front_op.pass_op))
+                    .setCompareOp(To_Vk(desc.depth_stencil_state.stencil_front_op.compare_op))
+                    .setDepthFailOp(To_Vk(desc.depth_stencil_state.stencil_front_op.depth_fail_op))
+                    .setCompareMask(desc.depth_stencil_state.stencil_front_op.compare_mask)
+                    .setWriteMask(desc.depth_stencil_state.stencil_front_op.write_mask)
+                )
+                .setBack(vk::StencilOpState{}
+                    .setFailOp(To_Vk(desc.depth_stencil_state.stencil_back_op.fail_op))
+                    .setPassOp(To_Vk(desc.depth_stencil_state.stencil_back_op.pass_op))
+                    .setCompareOp(To_Vk(desc.depth_stencil_state.stencil_back_op.compare_op))
+                    .setDepthFailOp(To_Vk(desc.depth_stencil_state.stencil_back_op.depth_fail_op))
+                    .setCompareMask(desc.depth_stencil_state.stencil_back_op.compare_mask)
+                    .setWriteMask(desc.depth_stencil_state.stencil_back_op.write_mask)
+                );
+
+        std::vector<vk::DynamicState> dynamic_states {
+            vk::DynamicState::eViewport,
+            vk::DynamicState::eScissor
+        };
+
+        if (desc.depth_stencil_state.stencil_test_enable) 
+            dynamic_states.push_back(vk::DynamicState::eStencilReference);
+
+        const auto dynamic_state_create_info
+            = vk::PipelineDynamicStateCreateInfo{}
+                .setDynamicStates(dynamic_states);
+
+        const auto input_assembly_state_create_info
+            = vk::PipelineInputAssemblyStateCreateInfo{}
+                .setTopology(To_Vk(desc.rasterization_state.primitive_topology))
+                ;
+
+        const auto vertex_input_state_create_info
+            = vk::PipelineVertexInputStateCreateInfo{}
+                ;
+
+        const auto rasterization_state_create_info
+            = vk::PipelineRasterizationStateCreateInfo{}
+                .setCullMode(To_Vk(desc.rasterization_state.cull_mode))
+                .setPolygonMode(To_Vk(desc.rasterization_state.polygon_mode))
+                .setLineWidth(1.f)
+                .setFrontFace(To_Vk(desc.rasterization_state.front_face))
+                ;
+                
+        const auto viewport_state_create_info
+            = vk::PipelineViewportStateCreateInfo{}
+                .setViewportCount(desc.rasterization_state.viewport_count)
+                .setScissorCount(desc.rasterization_state.scissor_count)
+                ;
+
+        const auto multisample_state_create_info
+            = vk::PipelineMultisampleStateCreateInfo{}
+                .setRasterizationSamples(GetSamples(desc.rasterization_state.sample_count))
+                .setSampleShadingEnable(desc.rasterization_state.sample_shading_enable)
+                ;
+
+        const auto create_flags_2
+            = vk::PipelineCreateFlags2CreateInfo{}
+                .setFlags(GetVulkanDeviceFeatures().descriptor_heap ? 
+                    vk::PipelineCreateFlagBits2::eDescriptorHeapEXT
+                    : vk::PipelineCreateFlagBits2::eDescriptorBufferEXT)
+                ;
+
+        std::vector<vk::Format> attachments_formats;
+        for (const auto &attachment : desc.color_output_state.color_attachment_formats)
+            attachments_formats.push_back(To_Vk(attachment.format));
+
+        const auto rendering_info
+            = vk::PipelineRenderingCreateInfo{}
+                .setColorAttachmentFormats(attachments_formats)
+                .setDepthAttachmentFormat(To_Vk(desc.depth_stencil_state.attachment_format))
+                .setStencilAttachmentFormat(To_Vk(desc.depth_stencil_state.attachment_format))
+                .setPNext(&create_flags_2)
+                ;
+
+        const auto pipeline_or_result = GetDevice().createGraphicsPipeline(
+                {},
+                vk::GraphicsPipelineCreateInfo{}
+                    .setLayout(GetDescriptorManager()->GetPipelineLayout())
+                    .setStages(shader_stages)
+                    .setPColorBlendState(&color_blend_state_create_info)
+                    .setPDepthStencilState(&depth_stencil_state_create_info)
+                    .setPDynamicState(&dynamic_state_create_info)
+                    .setPInputAssemblyState(&input_assembly_state_create_info)
+                    .setPVertexInputState(&vertex_input_state_create_info)
+                    .setPRasterizationState(&rasterization_state_create_info)
+                    .setPViewportState(&viewport_state_create_info)
+                    .setPMultisampleState(&multisample_state_create_info)
+                    .setPNext(&rendering_info),
+                GetAllocationCallbacks()
+            );
+        
+        if (!pipeline_or_result.has_value()) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to create graphics pipeline, vk::Result: {}", vk::to_string(pipeline_or_result.result)));
+            return std::unexpected{Vk_To(pipeline_or_result.result)};
+        }
+
+        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetDevice(), pipeline_or_result.value, desc.name.data());
+
+        return new GraphicsPipeline(*this, desc, pipeline_or_result.value);
     }
     ResultOr<DnmRHI::ComputePipeline *> Device::ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept {
-        return new ComputePipeline(*this, desc);
+        const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*desc.shader);
+        const auto shader_byte_code = shader_header->GetShaderByteCode();
+
+        const auto shader_module
+            = vk::ShaderModuleCreateInfo{}
+                .setPCode(reinterpret_cast<const u32 *>(shader_byte_code.data()))
+                .setCodeSize(shader_byte_code.size())
+                ;
+
+        const auto shader_stage_create_info 
+            = vk::PipelineShaderStageCreateInfo{}
+                .setStage(vk::ShaderStageFlagBits::eCompute)
+                .setPName(shader_header->GetShaderEntryPointName().data())
+                .setPNext(&shader_module)
+                ;
+
+        const auto create_flags_2
+            = vk::PipelineCreateFlags2CreateInfo{}
+                .setFlags(GetVulkanDeviceFeatures().descriptor_heap ? 
+                    vk::PipelineCreateFlagBits2::eDescriptorHeapEXT
+                    : vk::PipelineCreateFlagBits2::eDescriptorBufferEXT)
+                ;
+
+        const auto pipeline_or_result = GetDevice().createComputePipeline(
+            {},
+            vk::ComputePipelineCreateInfo{}
+                .setLayout(GetDescriptorManager()->GetPipelineLayout())
+                .setStage(shader_stage_create_info)
+                .setPNext(&create_flags_2),
+            GetAllocationCallbacks()
+        );
+
+        if (!pipeline_or_result.has_value()) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to create compute pipeline, vk::Result: {}", vk::to_string(pipeline_or_result.result)));
+            return std::unexpected{Vk_To(pipeline_or_result.result)};
+        }
+
+        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetDevice(), pipeline_or_result.value, desc.name.data());
+
+        return new ComputePipeline(*this, desc, pipeline_or_result.value);
     }
     ResultOr<DnmRHI::Semaphore *> Device::ICreateSemaphore(const SemaphoreDesc &desc) noexcept {
-        return new Semaphore(*this, desc);
+        const auto type_info 
+            = vk::SemaphoreTypeCreateInfo{}
+                .setInitialValue(desc.initial_value)
+                .setSemaphoreType(vk::SemaphoreType::eTimeline)
+                ;
+
+        const auto create_info
+            = vk::SemaphoreCreateInfo{}
+                .setPNext(&type_info)
+                ;
+
+        const auto semaphore_or_value = GetDevice().createSemaphore(create_info, GetAllocationCallbacks());
+        if (!semaphore_or_value.has_value()) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to create semaphore, vk::Result: {}", vk::to_string(semaphore_or_value.result)));
+            return std::unexpected{Vk_To(semaphore_or_value.result)};
+        }
+
+        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetDevice(), semaphore_or_value.value, desc.name.data());
+
+        return new Semaphore(*this, desc, semaphore_or_value.value);
     }
     ResultOr<DnmRHI::Swapchain *> Device::ICreateSwapchain(const SwapchainDesc &desc) noexcept {
-        return new Swapchain(*this, desc);
+        vk::ResultValue<vk::SurfaceKHR> surface_or_result(vk::Result::eSuccess, vk::SurfaceKHR{});
+        // TODO: headless for windows
+        if (desc.window.platform == WindowPlatform::eHeadless) {
+            surface_or_result = GetInstance().createHeadlessSurfaceEXT(
+                vk::HeadlessSurfaceCreateInfoEXT{},
+                GetAllocationCallbacks()
+            );
+        }
+
+#ifdef DnmRHI_Platform_Win32
+        else if (desc.window.platform == WindowPlatform::eWin32) {
+            surface_or_result = GetInstance().createWin32SurfaceKHR(
+                vk::Win32SurfaceCreateInfoKHR{}
+                    .setHwnd(reinterpret_cast<HWND>(desc.window.win32_handle.hwnd))
+                    .setHinstance(reinterpret_cast<HINSTANCE>(desc.window.win32_handle.hinstance)),
+                GetAllocationCallbacks()
+            );
+        }
+#else
+        else if (desc.window.platform == WindowPlatform::eXcb) {
+            surface_or_result = GetInstance().createXcbSurfaceKHR(
+                vk::XcbSurfaceCreateInfoKHR{}
+                    .setWindow(static_cast<u32>(desc.window.xcb_handle.window))
+                    .setConnection(reinterpret_cast<xcb_connection_t *>(desc.window.xcb_handle.connection)),
+                GetAllocationCallbacks()
+            );
+        }
+        else if (desc.window.platform == WindowPlatform::eWayland) {
+            surface_or_result = GetInstance().createWaylandSurfaceKHR(
+                vk::WaylandSurfaceCreateInfoKHR{}
+                    .setSurface(reinterpret_cast<wl_surface *>(desc.window.wayland_handle.surface))
+                    .setDisplay(reinterpret_cast<wl_display *>(desc.window.wayland_handle.display)),
+                GetAllocationCallbacks()
+            );
+        }
+        else if (desc.window.platform == WindowPlatform::eXlib) {
+            surface_or_result = GetInstance().createXlibSurfaceKHR(
+                vk::XlibSurfaceCreateInfoKHR{}
+                    .setWindow(static_cast<Window>(desc.window.xlib_handle.window))
+                    .setDisplay(reinterpret_cast<Display *>(desc.window.xlib_handle.display)),
+                GetAllocationCallbacks()
+            );
+        }
+#endif
+        if (!surface_or_result.has_value()) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to create surface, vk::Result: {}", vk::to_string(surface_or_result.result)));
+            return std::unexpected{Vk_To(surface_or_result.result)};
+        }
+
+        return new Swapchain(*this, desc, surface_or_result.value);
     }
+
     ResultOr<DnmRHI::ImageView *> Device::ICreateImageView(const ImageViewDesc &desc) noexcept {
-        return new ImageView(*this, desc);
+        const auto image_view_create_info = vk::ImageViewCreateInfo{}
+                    .setImage(static_cast<Vk::Image *>(desc.image)->GetImage())
+                    .setViewType(To_Vk(desc.type))
+                    .setFormat(To_Vk(desc.image->GetDesc().format))
+                    .setSubresourceRange(
+                        vk::ImageSubresourceRange{}
+                            .setAspectMask(To_Vk(desc.subresource.aspect_flags))
+                            .setBaseMipLevel(desc.subresource.base_mipmap)
+                            .setLevelCount(desc.subresource.mipmap_count)
+                            .setBaseArrayLayer(desc.subresource.base_layer)
+                            .setLayerCount(desc.subresource.layer_count)
+                    );
+
+        vk::ImageView image_view{};
+        if (!GetVulkanDeviceFeatures().descriptor_heap 
+            || desc.image->GetDesc().flags.Has(DnmRHI::ImageFlagBit::eAttachment) 
+            || desc.image->GetDesc().flags.Has(DnmRHI::ImageFlagBit::eVariableRateShadingAttachment)) {
+            const auto image_view_or_result = GetDevice().createImageView(image_view_create_info, GetAllocationCallbacks());
+
+            if (!image_view_or_result.has_value()) {
+                Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                    std::format("Failed to create image view, vk::Result: {}", vk::to_string(image_view_or_result.result)));
+                return std::unexpected{Vk_To(image_view_or_result.result)};
+            }
+            image_view = image_view_or_result.value;
+        }
+
+        return new Vk::ImageView(*this, desc, image_view_create_info, image_view);
     }
 
     Result Device::IWriteUniformBufferDescriptor(u32 index, DnmRHI::Buffer &buffer, BufferSubresource subresource) noexcept {
-        m_descriptor_manager->WriteUniformBufferDescriptor(index, static_cast<Vk::Buffer &>(buffer), subresource);
-        return Result::eSuccess;
+        const auto result = m_descriptor_manager->WriteUniformBufferDescriptor(index, static_cast<Vk::Buffer &>(buffer), subresource);
+        if (result != vk::Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to write uniform buffer descriptor, vk::Result: {}", vk::to_string(result)));
+        }
+        return Vk_To(result);
     }
 
     Result Device::IWriteSampledImageDescriptor(u32 index, DnmRHI::ImageView &image_view) noexcept {
-        m_descriptor_manager->WriteSampledImageDescriptor(index, static_cast<Vk::ImageView &>(image_view));
-        return Result::eSuccess;
+        const auto result = m_descriptor_manager->WriteSampledImageDescriptor(index, static_cast<Vk::ImageView &>(image_view));
+        if (result != vk::Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to write sampled image descriptor, vk::Result: {}", vk::to_string(result)));
+        }
+        return Vk_To(result);    
     }
 
     Result Device::IWriteStorageImageDescriptor(u32 index, DnmRHI::ImageView &image_view) noexcept {
-        m_descriptor_manager->WriteStorageImageDescriptor(index, static_cast<Vk::ImageView &>(image_view));
-        return Result::eSuccess;
+        const auto result = m_descriptor_manager->WriteStorageImageDescriptor(index, static_cast<Vk::ImageView &>(image_view));
+        if (result != vk::Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to write storage image descriptor, vk::Result: {}", vk::to_string(result)));
+        }
+        return Vk_To(result);
     }
 
     Result Device::IWriteSamplerDescriptor(u32 index, const SamplerDesc &sampler) noexcept {
-        m_descriptor_manager->WriteSamplerDescriptor(index, sampler);
-        return Result::eSuccess;
+        const auto result = m_descriptor_manager->WriteSamplerDescriptor(index, sampler);
+        if (result != vk::Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to write sampler descriptor, vk::Result: {}", vk::to_string(result)));
+        }
+        return Vk_To(result);
     }
 
     Result Device::ISubmitCommandBuffer(const CommandBufferSubmitDesc &desc) noexcept {
@@ -1025,15 +1484,20 @@ namespace DnmRHI::Vk {
                 .setWaitSemaphoreInfos(vk_wait_semaphores)
                 .setSignalSemaphoreInfos(vk_signal_semaphores);
 
+        vk::Result result;
+
         switch (queue_type) {
             case QueueType::eGeneral:
-                m_queues[static_cast<u32>(QueueType::eGeneral)].submit2(submit_info); break;
+                result = m_queues[static_cast<u32>(QueueType::eGeneral)].submit2(submit_info); break;
             case QueueType::eCompute:
-                m_queues[static_cast<u32>(QueueType::eCompute)].submit2(submit_info); break;
+                result = m_queues[static_cast<u32>(QueueType::eCompute)].submit2(submit_info); break;
             case QueueType::eCopy:
-                m_queues[static_cast<u32>(QueueType::eCopy)].submit2(submit_info); break;
+                result = m_queues[static_cast<u32>(QueueType::eCopy)].submit2(submit_info); break;
             default: std::unreachable();
         }
+
+        // TODO: handle result
+        if (result != vk::Result::eSuccess) return Result::eUnknown;
 
         return Result::eSuccess;
     }
@@ -1049,14 +1513,14 @@ namespace DnmRHI::Vk {
             values.emplace_back(semaphore.value);
         }
 
-        [[maybe_unused]] const auto result = m_device.waitSemaphores(
+        const auto result = m_device.waitSemaphores(
             vk::SemaphoreWaitInfo{}
                 .setSemaphores(semaphores)
                 .setValues(values)
                 .setFlags(desc.any ? vk::SemaphoreWaitFlagBits::eAny : vk::SemaphoreWaitFlagBits{}),
             desc.timeout);
 
-        return result == vk::Result::eTimeout ? Result::eTimeout : Result::eSuccess;
+        return Vk_To(result);
     }
 
     Result Device::IPresent(const PresentDesc &desc) noexcept {
@@ -1073,9 +1537,8 @@ namespace DnmRHI::Vk {
                 .setWaitSemaphores(cmd_finished_semaphore)
                 ;
 
-        // TODO: handle result
-        [[maybe_unused]] const auto result = m_queues[static_cast<u32>(QueueType::eGeneral)].presentKHR(present_info);
+        const auto result = m_queues[static_cast<u32>(QueueType::eGeneral)].presentKHR(present_info);
 
-        return Result::eSuccess;
+        return Vk_To(result);
     }
 }

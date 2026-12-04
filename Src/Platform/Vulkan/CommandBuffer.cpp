@@ -58,28 +58,12 @@ namespace DnmRHI::Vk {
         }
     }
 
-    CommandBuffer::CommandBuffer(Vk::Device &device, const CommandBufferDesc &desc) noexcept
-    : DnmRHI::CommandBuffer(device, desc) {
-        m_command_pool = GetVkDevice.GetDevice().createCommandPool(
-            vk::CommandPoolCreateInfo(
-                vk::CommandPoolCreateFlagBits{}, 
-                GetVkDevice.GetQueueFamilyIndex(desc.queue_type)), GetVkDevice.GetAllocationCallbacks());
-
-        m_command_buffer = GetVkDevice.GetDevice().allocateCommandBuffers(
-            vk::CommandBufferAllocateInfo(
-                m_command_pool, 
-                To_Vk(desc.type), 
-                1))[0];
-
-        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetVkDevice.GetDevice(), m_command_pool, std::format("{} (command pool)", m_desc.name).c_str());
-        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetVkDevice.GetDevice(), m_command_buffer, std::format("{} (command buffer)", m_desc.name).c_str());
-    }
-
     Result CommandBuffer::IBegin(bool one_time_submit) noexcept {
-        m_command_buffer.begin(
+        // TODO: handle result
+        if (c_command_buffer.begin(
             vk::CommandBufferBeginInfo{}
                 .setFlags(one_time_submit ? vk::CommandBufferUsageFlagBits::eOneTimeSubmit : vk::CommandBufferUsageFlagBits{})
-        );
+        ) != vk::Result::eSuccess) return Result::eUnknown;
 
         // for safe buffer read
         {
@@ -93,19 +77,19 @@ namespace DnmRHI::Vk {
                 = vk::DependencyInfo{}
                     .setMemoryBarriers(mem_barrier);
     
-            m_command_buffer.pipelineBarrier2(dependency_info);
+            c_command_buffer.pipelineBarrier2(dependency_info);
         }
 
-        GetVkDevice.GetDescriptorManager()->BindCommandBuffer(m_command_buffer);
+        GetVkDevice.GetDescriptorManager()->BindCommandBuffer(c_command_buffer);
         m_used_swapchain_images.clear();
         return Result::eSuccess;
     }
 
     Result CommandBuffer::IEnd() noexcept {
         for (const auto &[image, layouts] : m_image_layouts) {
-            if (image->c_IsSwapchainImage) continue;
+            if (image->IsSwapchainImage()) continue;
             // color/depth
-            if (image->c_DefaultLayout != layouts[0] && vk::ImageLayout::eUndefined != layouts[0]) {
+            if (image->c_default_layout != layouts[0] && vk::ImageLayout::eUndefined != layouts[0]) {
                 m_image_barriers.emplace_back(
                     Utility::GetSyncFromImageLayout(layouts[0], image->GetDesc().flags, 
                         IsColorFormat(image->GetDesc().format)),
@@ -113,30 +97,33 @@ namespace DnmRHI::Vk {
                     image,
                     ImageSubresource{}.SetLayerCount(0).SetMipmapCount(0),
                     layouts[0],
-                    image->c_DefaultLayout
+                    image->c_default_layout
                 );
             }
             // stencil
-            if (image->c_DefaultLayout != layouts[1] && vk::ImageLayout::eUndefined != layouts[1]) {
+            if (image->c_default_layout != layouts[1] && vk::ImageLayout::eUndefined != layouts[1]) {
                 m_image_barriers.emplace_back(
                     Utility::GetSyncFromImageLayout(layouts[1], image->GetDesc().flags, false),
                     Sync{},
                     image,
                     ImageSubresource{}.SetLayerCount(0).SetMipmapCount(0),
                     layouts[1],
-                    image->c_DefaultLayout
+                    image->c_default_layout
                 );
             }
         }
         InternalBarrier();
-        m_command_buffer.end();
+        // TODO: handle result
+        if (c_command_buffer.end() != vk::Result::eSuccess) return Result::eUnknown;
+
         m_image_layouts.clear();
 
         return Result::eSuccess;
     }
 
     Result CommandBuffer::IReset() noexcept {
-        GetVkDevice.GetDevice().resetCommandPool(m_command_pool);
+        // TODO: handle result
+        if (GetVkDevice.GetDevice().resetCommandPool(c_command_pool) != vk::Result::eSuccess) return Result::eUnknown;
         return Result::eSuccess;
     }
 
@@ -153,7 +140,7 @@ namespace DnmRHI::Vk {
                 const auto image_layout = GetImageLayout(attachment.image_view->GetDesc().image);
                 const auto resolve_image_layout = GetImageLayout(attachment.resolve_image_view->GetDesc().image);
 
-                if (image_layout != vk_image->c_AttachmentImageLayout) {
+                if (image_layout != vk_image->c_attachment_image_layout) {
                     m_image_barriers.emplace_back(
                             //TODO:
                             Sync{}, 
@@ -168,11 +155,11 @@ namespace DnmRHI::Vk {
                                 .SetLayerCount(vk_image->GetDesc().type == ImageType::e2D ? vk_image->GetDesc().extent.depth : 1)
                                 .SetMipmapCount(vk_image->GetDesc().mipmap_count),
                             image_layout,
-                            vk_image->c_AttachmentImageLayout
+                            vk_image->c_attachment_image_layout
                     );
-                    SetImageLayout(vk_image, vk_image->c_AttachmentImageLayout);
+                    SetImageLayout(vk_image, vk_image->c_attachment_image_layout);
                 }
-                if (vk_resolve_image != nullptr && (image_layout != vk_resolve_image->c_AttachmentImageLayout)) {
+                if (vk_resolve_image != nullptr && (image_layout != vk_resolve_image->c_attachment_image_layout)) {
                     m_image_barriers.emplace_back(
                             //TODO:
                             Sync{}, 
@@ -185,9 +172,9 @@ namespace DnmRHI::Vk {
                                 .SetLayerCount(vk_resolve_image->GetDesc().type == ImageType::e2D ? vk_resolve_image->GetDesc().extent.depth : 1)
                                 .SetMipmapCount(vk_resolve_image->GetDesc().mipmap_count),
                             image_layout,
-                            vk_resolve_image->c_AttachmentImageLayout
+                            vk_resolve_image->c_attachment_image_layout
                     );
-                    SetImageLayout(vk_resolve_image, vk_resolve_image->c_AttachmentImageLayout);
+                    SetImageLayout(vk_resolve_image, vk_resolve_image->c_attachment_image_layout);
                 }
             }
 
@@ -213,8 +200,8 @@ namespace DnmRHI::Vk {
                 const auto curr_depth_resolve_image_layout = GetImageLayout(vk_depth_resolve_image);
                 const auto curr_stencil_resolve_image_layout = GetImageLayout(vk_stencil_resolve_image, true);
 
-                const auto depth_image_layout = read_only_depth ? vk_image->c_ReadOnlyAttachmentImageLayout : vk_image->c_AttachmentImageLayout;
-                const auto stencil_image_layout = read_only_stencil ? vk_image->c_ReadOnlyAttachmentImageLayout : vk_image->c_AttachmentImageLayout;
+                const auto depth_image_layout = read_only_depth ? vk_image->c_read_only_attachment_image_layout : vk_image->c_attachment_image_layout;
+                const auto stencil_image_layout = read_only_stencil ? vk_image->c_read_only_attachment_image_layout : vk_image->c_attachment_image_layout;
 
                 if (curr_depth_image_layout != depth_image_layout) {
                     m_image_barriers.emplace_back(
@@ -256,7 +243,7 @@ namespace DnmRHI::Vk {
                     );
                     SetImageLayout(vk_image, stencil_image_layout, true);
                 }
-                if (curr_depth_resolve_image_layout != vk_depth_resolve_image->c_AttachmentImageLayout) {
+                if (curr_depth_resolve_image_layout != vk_depth_resolve_image->c_attachment_image_layout) {
                     m_image_barriers.emplace_back(
                             //TODO:
                             Sync{}, 
@@ -272,11 +259,11 @@ namespace DnmRHI::Vk {
                                 .SetLayerCount(vk_depth_resolve_image->GetDesc().type == ImageType::e2D ? vk_depth_resolve_image->GetDesc().extent.depth : 1)
                                 .SetMipmapCount(vk_depth_resolve_image->GetDesc().mipmap_count),
                             curr_depth_resolve_image_layout,
-                            vk_depth_resolve_image->c_AttachmentImageLayout
+                            vk_depth_resolve_image->c_attachment_image_layout
                     );
-                    SetImageLayout(vk_depth_resolve_image, vk_depth_resolve_image->c_AttachmentImageLayout);
+                    SetImageLayout(vk_depth_resolve_image, vk_depth_resolve_image->c_attachment_image_layout);
                 }
-                if (curr_stencil_resolve_image_layout != vk_stencil_resolve_image->c_AttachmentImageLayout) {
+                if (curr_stencil_resolve_image_layout != vk_stencil_resolve_image->c_attachment_image_layout) {
                     m_image_barriers.emplace_back(
                             //TODO:
                             Sync{}, 
@@ -292,9 +279,9 @@ namespace DnmRHI::Vk {
                                 .SetLayerCount(vk_stencil_resolve_image->GetDesc().type == ImageType::e2D ? vk_stencil_resolve_image->GetDesc().extent.depth : 1)
                                 .SetMipmapCount(vk_stencil_resolve_image->GetDesc().mipmap_count),
                             curr_stencil_image_layout,
-                            vk_stencil_resolve_image->c_AttachmentImageLayout
+                            vk_stencil_resolve_image->c_attachment_image_layout
                     );
-                    SetImageLayout(vk_stencil_resolve_image, vk_stencil_resolve_image->c_AttachmentImageLayout, true);
+                    SetImageLayout(vk_stencil_resolve_image, vk_stencil_resolve_image->c_attachment_image_layout, true);
                 }
             }
 
@@ -311,10 +298,10 @@ namespace DnmRHI::Vk {
 
             color_attachments[i] = vk::RenderingAttachmentInfo(
                 static_cast<const ImageView *>(desc.attachments[i].image_view)->GetImageView(),
-                vk_image->c_AttachmentImageLayout,
+                vk_image->c_attachment_image_layout,
                 To_Vk(desc.attachments[i].resolve_mode),
                 vk_resolve_image ? static_cast<const ImageView *>(desc.attachments[i].resolve_image_view)->GetImageView() : vk::ImageView{},
-                vk_resolve_image ? vk_resolve_image->c_AttachmentImageLayout : vk::ImageLayout{},
+                vk_resolve_image ? vk_resolve_image->c_attachment_image_layout : vk::ImageLayout{},
                 To_Vk(desc.attachments[i].load_op),
                 To_Vk(desc.attachments[i].store_op),
                 vk::ClearValue{{
@@ -332,10 +319,10 @@ namespace DnmRHI::Vk {
 
             depth_attachment = vk::RenderingAttachmentInfo{
                 static_cast<const ImageView *>(desc.depth_stencil_attachment->image_view)->GetImageView(),
-                read_only_depth ? vk_image->c_ReadOnlyAttachmentImageLayout : vk_image->c_AttachmentImageLayout,
+                read_only_depth ? vk_image->c_read_only_attachment_image_layout : vk_image->c_attachment_image_layout,
                 To_Vk(desc.depth_stencil_attachment->resolve_mode),
                 vk_resolve_image ? static_cast<const ImageView *>(desc.depth_stencil_attachment->resolve_image_view)->GetImageView() : vk::ImageView{},
-                vk_resolve_image ? vk_resolve_image->c_AttachmentImageLayout : vk::ImageLayout{},
+                vk_resolve_image ? vk_resolve_image->c_attachment_image_layout : vk::ImageLayout{},
                 To_Vk(desc.depth_stencil_attachment->load_op),
                 To_Vk(desc.depth_stencil_attachment->store_op),
                 vk::ClearValue{}.setDepthStencil(desc.depth_stencil_attachment->depth_clear_value)
@@ -343,10 +330,10 @@ namespace DnmRHI::Vk {
 
             stencil_attachment = vk::RenderingAttachmentInfo{
                 static_cast<const ImageView *>(desc.depth_stencil_attachment->image_view)->GetImageView(),
-                read_only_stencil ? vk_image->c_ReadOnlyAttachmentImageLayout : vk_image->c_AttachmentImageLayout,
+                read_only_stencil ? vk_image->c_read_only_attachment_image_layout : vk_image->c_attachment_image_layout,
                 To_Vk(desc.depth_stencil_attachment->stencil_resolve_mode),
                 vk_stencil_resolve_image ? static_cast<const ImageView *>(desc.depth_stencil_attachment->stencil_resolve_image_view)->GetImageView() : vk::ImageView{},
-                vk_stencil_resolve_image ? vk_stencil_resolve_image->c_AttachmentImageLayout : vk::ImageLayout{},
+                vk_stencil_resolve_image ? vk_stencil_resolve_image->c_attachment_image_layout : vk::ImageLayout{},
                 To_Vk(desc.depth_stencil_attachment->stencil_load_op),
                 To_Vk(desc.depth_stencil_attachment->stencil_store_op),
                 vk::ClearValue{}.setDepthStencil(desc.depth_stencil_attachment->stencil_clear_value)
@@ -374,7 +361,7 @@ namespace DnmRHI::Vk {
             };
         }
 
-        m_command_buffer.beginRendering(
+        c_command_buffer.beginRendering(
             vk::RenderingInfo{
                 // TODO: flags
                 vk::RenderingFlagBits{},
@@ -403,7 +390,7 @@ namespace DnmRHI::Vk {
                 viewport[i].max_depth
             };
 
-        m_command_buffer.setViewport(0, viewport.size(), vk_viewports.data());
+        c_command_buffer.setViewport(0, viewport.size(), vk_viewports.data());
         return Result::eSuccess;
     }
     Result CommandBuffer::ISetScissor(std::span<const Scissor> scissor) noexcept {
@@ -415,17 +402,17 @@ namespace DnmRHI::Vk {
                 vk::Extent2D{scissor[i].width, scissor[i].height}
             };
 
-        m_command_buffer.setScissor(0, scissor.size(), vk_scissors.data());
+        c_command_buffer.setScissor(0, scissor.size(), vk_scissors.data());
         return Result::eSuccess;
     }
     Result CommandBuffer::ISetStencilRef(u32 front, u32 back) noexcept {
-        m_command_buffer.setStencilReference(vk::StencilFaceFlagBits::eFront, front);
-        m_command_buffer.setStencilReference(vk::StencilFaceFlagBits::eBack, back);
+        c_command_buffer.setStencilReference(vk::StencilFaceFlagBits::eFront, front);
+        c_command_buffer.setStencilReference(vk::StencilFaceFlagBits::eBack, back);
         return Result::eSuccess;
     }
 
     Result CommandBuffer::IDraw(u32 vertex_count, u32 instance_count, u32 first_vertex, u32 first_instance) noexcept {
-        m_command_buffer.draw(
+        c_command_buffer.draw(
             vertex_count,
             instance_count,
             first_vertex,
@@ -434,7 +421,7 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
     Result CommandBuffer::IDrawIndexed(u32 index_count, u32 instance_count, u32 first_index, i32 vertex_offset, u32 first_instance) noexcept {
-        m_command_buffer.drawIndexed(
+        c_command_buffer.drawIndexed(
             index_count,
             instance_count,
             first_index,
@@ -446,13 +433,13 @@ namespace DnmRHI::Vk {
     Result CommandBuffer::IDrawIndirect(const DrawIndirectDesc &desc) noexcept {
         const auto indirect_buffer = static_cast<const Buffer *>(desc.indirect_buffer)->GetBuffer();
         if (desc.count_buffer == nullptr)
-            m_command_buffer.drawIndirect(
+            c_command_buffer.drawIndirect(
                 indirect_buffer, 
                 desc.indirect_offset, 
                 desc.max_draw_or_draw_count,
                 desc.command_stride);
         else
-            m_command_buffer.drawIndirectCount(
+            c_command_buffer.drawIndirectCount(
                 indirect_buffer,
                 desc.indirect_offset,
                 static_cast<const Buffer *>(desc.count_buffer)->GetBuffer(),
@@ -465,13 +452,13 @@ namespace DnmRHI::Vk {
     Result CommandBuffer::IDrawIndexedIndirect(const DrawIndirectDesc &desc) noexcept {
         const auto indirect_buffer = static_cast<const Buffer *>(desc.indirect_buffer)->GetBuffer();
         if (desc.count_buffer == nullptr)
-            m_command_buffer.drawIndexedIndirect(
+            c_command_buffer.drawIndexedIndirect(
                 indirect_buffer, 
                 desc.indirect_offset, 
                 desc.max_draw_or_draw_count,
                 desc.command_stride);
         else
-            m_command_buffer.drawIndexedIndirectCount(
+            c_command_buffer.drawIndexedIndirectCount(
                 indirect_buffer,
                 desc.indirect_offset,
                 static_cast<const Buffer *>(desc.count_buffer)->GetBuffer(),
@@ -483,7 +470,7 @@ namespace DnmRHI::Vk {
     }
 
     Result CommandBuffer::IEndRenderPass() noexcept {
-        m_command_buffer.endRendering();
+        c_command_buffer.endRendering();
         return Result::eSuccess;
     }
     
@@ -497,8 +484,8 @@ namespace DnmRHI::Vk {
             const auto src_layout = GetImageLayout(vk_src_image);
             const auto dst_layout = GetImageLayout(vk_dst_image);
 
-            const b8 src_need_layout_translation = vk_src_image->c_CopySrcImageLayout != src_layout;
-            const b8 dst_need_layout_translation = vk_dst_image->c_CopyDstImageLayout != dst_layout;
+            const b8 src_need_layout_translation = vk_src_image->c_copy_src_image_layout != src_layout;
+            const b8 dst_need_layout_translation = vk_dst_image->c_copy_dst_image_layout != dst_layout;
 
             if (src_need_layout_translation) {
                 m_image_barriers.emplace_back(ImageBarrierDesc{
@@ -513,7 +500,7 @@ namespace DnmRHI::Vk {
                             .SetLayerCount(vk_src_image->GetDesc().type == ImageType::e2D ? vk_src_image->GetDesc().extent.depth : 1)
                             .SetMipmapCount(vk_src_image->GetDesc().mipmap_count),
                         src_layout,
-                        vk_src_image->c_CopySrcImageLayout
+                        vk_src_image->c_copy_src_image_layout
                     });
             }
             if (dst_need_layout_translation) {
@@ -529,14 +516,14 @@ namespace DnmRHI::Vk {
                             .SetLayerCount(vk_dst_image->GetDesc().type == ImageType::e2D ? vk_dst_image->GetDesc().extent.depth : 1)
                             .SetMipmapCount(vk_dst_image->GetDesc().mipmap_count),
                         dst_layout,
-                        vk_dst_image->c_CopyDstImageLayout
+                        vk_dst_image->c_copy_dst_image_layout
                     });
             }
 
             InternalBarrier();
 
-            SetImageLayout(vk_src_image, vk_src_image->c_CopySrcImageLayout);
-            SetImageLayout(vk_dst_image, vk_dst_image->c_CopyDstImageLayout);
+            SetImageLayout(vk_src_image, vk_src_image->c_copy_src_image_layout);
+            SetImageLayout(vk_dst_image, vk_dst_image->c_copy_dst_image_layout);
         }
 
         const auto blit =
@@ -552,9 +539,9 @@ namespace DnmRHI::Vk {
                     vk::Offset3D{desc.dst_offset[1].x, desc.dst_offset[1].y, desc.dst_offset[1].z}})
                 ;
 
-        m_command_buffer.blitImage(
-            vk_src_image->GetImage(), vk_src_image->c_CopySrcImageLayout, 
-            vk_dst_image->GetImage(), vk_dst_image->c_CopyDstImageLayout,
+        c_command_buffer.blitImage(
+            vk_src_image->GetImage(), vk_src_image->c_copy_src_image_layout, 
+            vk_dst_image->GetImage(), vk_dst_image->c_copy_dst_image_layout,
             blit,
             To_Vk(desc.filter)
         );
@@ -567,7 +554,7 @@ namespace DnmRHI::Vk {
     }
     
     Result CommandBuffer::IBindIndexBuffer(DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept {
-        m_command_buffer.bindIndexBuffer(   
+        c_command_buffer.bindIndexBuffer(   
             static_cast<const Buffer &>(buffer).GetBuffer(),
             offset,
             To_Vk(index_type)
@@ -575,7 +562,7 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
     Result CommandBuffer::IBindPipeline(DnmRHI::GraphicsPipeline &pipeline) noexcept {
-        m_command_buffer.bindPipeline(vk::PipelineBindPoint::eGraphics, static_cast<const Vk::GraphicsPipeline &>(pipeline).GetPipeline());
+        c_command_buffer.bindPipeline(vk::PipelineBindPoint::eGraphics, static_cast<const Vk::GraphicsPipeline &>(pipeline).GetPipeline());
         return Result::eSuccess;
     }
     Result CommandBuffer::IPrepareForPresent(SyncInfo before_sync, DnmRHI::Image &swapchain_image) noexcept {
@@ -599,13 +586,13 @@ namespace DnmRHI::Vk {
     
     // Compute Queue Commands
     Result CommandBuffer::IDispatch(u32 x, u32 y, u32 z) noexcept {
-        m_command_buffer.dispatch(
+        c_command_buffer.dispatch(
             x, y, z
         );
         return Result::eSuccess;
     }
     Result CommandBuffer::IDispatchIndirect(DnmRHI::Buffer &buffer, u32 offset) noexcept {
-        m_command_buffer.dispatchIndirect(
+        c_command_buffer.dispatchIndirect(
             static_cast<const Buffer &>(buffer).GetBuffer(),
             offset
         );
@@ -613,7 +600,7 @@ namespace DnmRHI::Vk {
     }
 
     Result CommandBuffer::IBeginConditionalRendering(DnmRHI::Buffer &buffer, u32 offset, bool is_inverted) noexcept {
-        m_command_buffer.beginConditionalRenderingEXT(
+        c_command_buffer.beginConditionalRenderingEXT(
             vk::ConditionalRenderingBeginInfoEXT{}
                 .setBuffer(static_cast<const Buffer &>(buffer).GetBuffer())
                 .setOffset(offset)
@@ -622,16 +609,16 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
     Result CommandBuffer::IEndConditionalRendering() noexcept {
-        m_command_buffer.endConditionalRenderingEXT();
+        c_command_buffer.endConditionalRenderingEXT();
         return Result::eSuccess;
     }
 
     Result CommandBuffer::IPushConstant(const void *data, u32 size, u32 offset) noexcept {
-        GetVkDevice.GetDescriptorManager()->PushConstants(m_command_buffer, data, size, offset);
+        GetVkDevice.GetDescriptorManager()->PushConstants(c_command_buffer, data, size, offset);
         return Result::eSuccess;
     }
     Result CommandBuffer::IBindPipeline(DnmRHI::ComputePipeline &pipeline) noexcept {
-        m_command_buffer.bindPipeline(vk::PipelineBindPoint::eCompute, static_cast<const Vk::ComputePipeline &>(pipeline).GetPipeline());
+        c_command_buffer.bindPipeline(vk::PipelineBindPoint::eCompute, static_cast<const Vk::ComputePipeline &>(pipeline).GetPipeline());
         return Result::eSuccess;
     }
     // Compute Queue Commands
@@ -644,7 +631,7 @@ namespace DnmRHI::Vk {
                 .setDstOffset(desc.dst_offset)
                 .setSrcOffset(desc.src_offset);
 
-        m_command_buffer.copyBuffer(
+        c_command_buffer.copyBuffer(
             static_cast<const Buffer *>(desc.src_buffer)->GetBuffer(),
             static_cast<const Buffer *>(desc.dst_buffer)->GetBuffer(),
             copy_region
@@ -661,8 +648,8 @@ namespace DnmRHI::Vk {
             const auto src_layout = GetImageLayout(vk_src_image);
             const auto dst_layout = GetImageLayout(vk_dst_image);
 
-            const b8 src_need_layout_translation = vk_src_image->c_CopySrcImageLayout != src_layout;
-            const b8 dst_need_layout_translation = vk_dst_image->c_CopyDstImageLayout != dst_layout;
+            const b8 src_need_layout_translation = vk_src_image->c_copy_src_image_layout != src_layout;
+            const b8 dst_need_layout_translation = vk_dst_image->c_copy_dst_image_layout != dst_layout;
 
             if (src_need_layout_translation) {
                 m_image_barriers.emplace_back(ImageBarrierDesc{
@@ -677,7 +664,7 @@ namespace DnmRHI::Vk {
                             .SetLayerCount(vk_src_image->GetDesc().type == ImageType::e2D ? vk_src_image->GetDesc().extent.depth : 1)
                             .SetMipmapCount(vk_src_image->GetDesc().mipmap_count),
                         src_layout,
-                        vk_src_image->c_CopySrcImageLayout
+                        vk_src_image->c_copy_src_image_layout
                     });
             }
             if (dst_need_layout_translation) {
@@ -693,14 +680,14 @@ namespace DnmRHI::Vk {
                             .SetLayerCount(vk_dst_image->GetDesc().type == ImageType::e2D ? vk_dst_image->GetDesc().extent.depth : 1)
                             .SetMipmapCount(vk_dst_image->GetDesc().mipmap_count),
                         dst_layout,
-                        vk_dst_image->c_CopyDstImageLayout
+                        vk_dst_image->c_copy_dst_image_layout
                     });
             }
             
             InternalBarrier();
 
-            SetImageLayout(vk_src_image, vk_src_image->c_CopySrcImageLayout);
-            SetImageLayout(vk_dst_image, vk_dst_image->c_CopyDstImageLayout);
+            SetImageLayout(vk_src_image, vk_src_image->c_copy_src_image_layout);
+            SetImageLayout(vk_dst_image, vk_dst_image->c_copy_dst_image_layout);
         }
 
         const auto copy =
@@ -712,9 +699,9 @@ namespace DnmRHI::Vk {
                 .setExtent({desc.extent.width, desc.extent.height, desc.extent.depth})
                 ;
 
-        m_command_buffer.copyImage(
-            vk_src_image->GetImage(), vk_src_image->c_CopySrcImageLayout, 
-            vk_dst_image->GetImage(), vk_dst_image->c_CopyDstImageLayout,
+        c_command_buffer.copyImage(
+            vk_src_image->GetImage(), vk_src_image->c_copy_src_image_layout, 
+            vk_dst_image->GetImage(), vk_dst_image->c_copy_dst_image_layout,
             copy
         );
         return Result::eSuccess;
@@ -727,7 +714,7 @@ namespace DnmRHI::Vk {
         if (!GetVkDevice.GetVulkanDeviceFeatures().unified_image_layouts) {
             const auto image_layout = GetImageLayout(vk_image);
 
-            const b8 image_need_layout_translation = vk_image->c_CopyDstImageLayout != image_layout;
+            const b8 image_need_layout_translation = vk_image->c_copy_dst_image_layout != image_layout;
 
             if (image_need_layout_translation) {                    
                 m_image_barriers.emplace_back(
@@ -742,11 +729,11 @@ namespace DnmRHI::Vk {
                             .SetLayerCount(vk_image->GetDesc().type == ImageType::e2D ? vk_image->GetDesc().extent.depth : 1)
                             .SetMipmapCount(vk_image->GetDesc().mipmap_count),
                         image_layout,
-                        vk_image->c_CopySrcImageLayout
+                        vk_image->c_copy_src_image_layout
                 );
                 InternalBarrier();
 
-                SetImageLayout(vk_image, vk_image->c_CopyDstImageLayout);
+                SetImageLayout(vk_image, vk_image->c_copy_dst_image_layout);
             }
         }
 
@@ -758,9 +745,9 @@ namespace DnmRHI::Vk {
                 .setImageExtent({desc.extent.width, desc.extent.height, desc.extent.depth})
                 ;
 
-        m_command_buffer.copyBufferToImage(
+        c_command_buffer.copyBufferToImage(
             vk_buffer->GetBuffer(),
-            vk_image->GetImage(), vk_image->c_CopyDstImageLayout,
+            vk_image->GetImage(), vk_image->c_copy_dst_image_layout,
             copy
         );
         return Result::eSuccess;
@@ -773,7 +760,7 @@ namespace DnmRHI::Vk {
         if (!GetVkDevice.GetVulkanDeviceFeatures().unified_image_layouts) {
             const auto image_layout = GetImageLayout(vk_image);
 
-            const b8 image_need_layout_translation = vk_image->c_CopySrcImageLayout != image_layout;
+            const b8 image_need_layout_translation = vk_image->c_copy_src_image_layout != image_layout;
 
             if (image_need_layout_translation) {
                 m_image_barriers.emplace_back(
@@ -788,12 +775,12 @@ namespace DnmRHI::Vk {
                             .SetLayerCount(vk_image->GetDesc().type == ImageType::e2D ? vk_image->GetDesc().extent.depth : 1)
                             .SetMipmapCount(vk_image->GetDesc().mipmap_count),
                         image_layout,
-                        vk_image->c_CopySrcImageLayout
+                        vk_image->c_copy_src_image_layout
                     );
 
                 InternalBarrier();
 
-                SetImageLayout(vk_image, vk_image->c_CopySrcImageLayout);
+                SetImageLayout(vk_image, vk_image->c_copy_src_image_layout);
             }
         }
 
@@ -805,8 +792,8 @@ namespace DnmRHI::Vk {
                 .setImageExtent({desc.extent.width, desc.extent.height, desc.extent.depth})
                 ;
 
-        m_command_buffer.copyImageToBuffer(
-            vk_image->GetImage(), vk_image->c_CopySrcImageLayout,
+        c_command_buffer.copyImageToBuffer(
+            vk_image->GetImage(), vk_image->c_copy_src_image_layout,
             vk_buffer->GetBuffer(),
             copy
         );
@@ -845,8 +832,8 @@ namespace DnmRHI::Vk {
                     dst_barrier,
                     vk_image,
                     static_cast<ImageSubresource>(barrier.subresource),
-                    vk_image->c_DefaultLayout,
-                    vk_image->c_DefaultLayout
+                    vk_image->c_default_layout,
+                    vk_image->c_default_layout
                 );
                 continue;
             }
@@ -870,11 +857,11 @@ namespace DnmRHI::Vk {
                 To_Vk(desc.access_flags),
                 static_cast<Vk::Image *>(desc.image),
                 ImageSubresource{}.SetLayerCount(0).SetMipmapCount(0),
-                vk_image.c_IsSwapchainImage ? vk::ImageLayout::ePresentSrcKHR : vk::ImageLayout::eUndefined,
-                vk_image.c_DefaultLayout
+                vk_image.IsSwapchainImage() ? vk::ImageLayout::ePresentSrcKHR : vk::ImageLayout::eUndefined,
+                vk_image.c_default_layout
             );
 
-            if (vk_image.c_IsSwapchainImage) m_image_layouts[&vk_image][0] = vk_image.c_DefaultLayout;
+            if (vk_image.IsSwapchainImage()) m_image_layouts[&vk_image][0] = vk_image.c_default_layout;
         }
 
         InternalBarrier();
@@ -882,7 +869,7 @@ namespace DnmRHI::Vk {
     }
 
     Result CommandBuffer::IBeginDebugMarker(std::string_view name, std::array<u8, 4> color) noexcept {
-        m_command_buffer.beginDebugUtilsLabelEXT(
+        c_command_buffer.beginDebugUtilsLabelEXT(
             vk::DebugUtilsLabelEXT{}
                 .setPLabelName(name.data())
                 .setColor({
@@ -894,7 +881,7 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
     Result CommandBuffer::IEndDebugMarker() noexcept {
-        m_command_buffer.endDebugUtilsLabelEXT();
+        c_command_buffer.endDebugUtilsLabelEXT();
         return Result::eSuccess;
     }
 
@@ -923,7 +910,7 @@ namespace DnmRHI::Vk {
             );
         }
 
-        m_command_buffer.pipelineBarrier2(
+        c_command_buffer.pipelineBarrier2(
             vk::DependencyInfo{}
                 .setMemoryBarriers(m_vk_memory_barriers)
                 .setImageMemoryBarriers(m_vk_image_barriers)

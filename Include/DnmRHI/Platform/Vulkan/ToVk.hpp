@@ -478,13 +478,13 @@ namespace DnmRHI::Vk {
         return vk_flags;
     }
 
-    [[nodiscard]] constexpr auto To_Vk(VSync vsync) noexcept {
+    [[nodiscard]] constexpr auto To_Vk(VSyncFlagBit vsync) noexcept {
         switch (vsync) {
-            case VSync::eImmediate: return vk::PresentModeKHR::eImmediate;
-            case VSync::eFifo: return vk::PresentModeKHR::eFifo;
-            case VSync::eMailbox: return vk::PresentModeKHR::eMailbox;
-            case VSync::eFifoRelexed: return vk::PresentModeKHR::eFifoRelaxed;
-            case VSync::eFifoLastestReady: return vk::PresentModeKHR::eFifoLatestReady;
+            case VSyncFlagBit::eImmediate: return vk::PresentModeKHR::eImmediate;
+            case VSyncFlagBit::eFifo: return vk::PresentModeKHR::eFifo;
+            case VSyncFlagBit::eMailbox: return vk::PresentModeKHR::eMailbox;
+            case VSyncFlagBit::eFifoRelexed: return vk::PresentModeKHR::eFifoRelaxed;
+            case VSyncFlagBit::eFifoLastestReady: return vk::PresentModeKHR::eFifoLatestReady;
         }
         std::unreachable();
     }
@@ -508,6 +508,97 @@ namespace DnmRHI::Vk {
             case DeviceType::eDiscrete: return vk::PhysicalDeviceType::eDiscreteGpu;
             case DeviceType::eVirtual: return vk::PhysicalDeviceType::eVirtualGpu;
             case DeviceType::eCpu: return vk::PhysicalDeviceType::eCpu;
+        }
+    }
+
+    [[nodiscard]] constexpr auto Vk_To(vk::Result result) noexcept {
+        switch (result) {
+            case vk::Result::eSuccess: return Result::eSuccess;
+            case vk::Result::eErrorOutOfHostMemory: return Result::eOutOfSystemMemory;
+            case vk::Result::eErrorOutOfDeviceMemory: return Result::eOutOfDeviceMemory;
+            case vk::Result::eErrorDeviceLost: return Result::eDeviceLost;
+            case vk::Result::eTimeout: return Result::eTimeout;
+            default: return Result::eUnknown;
+        }
+    }
+
+    [[nodiscard]] constexpr auto Vk_To(vk::PresentModeKHR present_mode) noexcept {
+        switch (present_mode) {
+            case vk::PresentModeKHR::eImmediate: return VSyncFlagBit::eImmediate;
+            case vk::PresentModeKHR::eFifo: return VSyncFlagBit::eFifo;
+            case vk::PresentModeKHR::eMailbox: return VSyncFlagBit::eMailbox;
+            case vk::PresentModeKHR::eFifoRelaxed: return VSyncFlagBit::eFifoRelexed;
+            case vk::PresentModeKHR::eFifoLatestReady: return VSyncFlagBit::eFifoLastestReady;
+            default: return VSyncFlagBit::eImmediate;
+        }
+    }
+
+    [[nodiscard]] constexpr auto Vk_To(vk::Format result) noexcept {
+        switch (result) {
+            case vk::Format::eB8G8R8A8Unorm: return Format::eB8G8R8A8_Unorm;
+            case vk::Format::eB8G8R8A8Srgb: return Format::eB8G8R8A8_Srgb;
+            case vk::Format::eR8G8B8A8Unorm: return Format::eR8G8B8A8_Unorm;
+            case vk::Format::eR8G8B8A8Snorm: return Format::eR8G8B8A8_Snorm;
+            case vk::Format::eR8G8B8A8Srgb: return Format::eR8G8B8A8_Srgb;
+            case vk::Format::eR8G8B8A8Sint: return Format::eR8G8B8A8_Int;
+            case vk::Format::eR8G8B8A8Uint: return Format::eR8G8B8A8_Uint;
+            case vk::Format::eR8G8Unorm: return Format::eR8G8_Unorm;
+            case vk::Format::eR8G8Snorm: return Format::eR8G8_Snorm;
+            case vk::Format::eR8G8Sint: return Format::eR8G8_Int;
+            case vk::Format::eR8G8Uint: return Format::eR8G8_Uint;
+            case vk::Format::eR8Unorm: return Format::eR8_Unorm;
+            case vk::Format::eR8Snorm: return Format::eR8_Snorm;
+            case vk::Format::eR8Sint: return Format::eR8_Int;
+            case vk::Format::eR8Uint: return Format::eR8_Uint;
+            case vk::Format::eR16G16B16A16Unorm: return Format::eR16G16B16A16_Unorm;
+            case vk::Format::eR16G16B16A16Snorm: return Format::eR16G16B16A16_Snorm;
+            case vk::Format::eR16G16B16A16Sint: return Format::eR16G16B16A16_Int;
+            case vk::Format::eR16G16B16A16Uint: return Format::eR16G16B16A16_Uint;
+            case vk::Format::eR16G16B16A16Sfloat: return Format::eR16G16B16A16_Float;
+            case vk::Format::eR16G16Unorm: return Format::eR16G16_Unorm;
+            case vk::Format::eR16G16Snorm: return Format::eR16G16_Snorm;
+            case vk::Format::eR16G16Uint: return Format::eR16G16_Uint;
+            case vk::Format::eR16G16Sint: return Format::eR16G16_Int;
+            case vk::Format::eR16G16Sfloat: return Format::eR16G16_Float;
+            case vk::Format::eR16Uint: return Format::eR16_Uint;
+            case vk::Format::eR16Sint: return Format::eR16_Int;
+            case vk::Format::eR16Sfloat: return Format::eR16_Float;
+            case vk::Format::eR16Unorm: return Format::eR16_Unorm;
+            case vk::Format::eR16Snorm: return Format::eR16_Snorm;
+            case vk::Format::eR32G32B32A32Sint: return Format::eR32G32B32A32_Int;
+            case vk::Format::eR32G32B32A32Uint: return Format::eR32G32B32A32_Uint;
+            case vk::Format::eR32G32B32A32Sfloat: return Format::eR32G32B32A32_Float;
+            case vk::Format::eR32G32Sint: return Format::eR32G32_Int;
+            case vk::Format::eR32G32Uint: return Format::eR32G32_Uint;
+            case vk::Format::eR32G32Sfloat: return Format::eR32G32_Float;
+            case vk::Format::eR32Sint: return Format::eR32_Int;
+            case vk::Format::eR32Uint: return Format::eR32_Uint;
+            case vk::Format::eR32Sfloat: return Format::eR32_Float;
+            case vk::Format::eB10G11R11UfloatPack32: return Format::eR11G11B10_Ufloat;
+            case vk::Format::eA2B10G10R10UnormPack32: return Format::eR10G10B10A2_Unorm;
+            case vk::Format::eA2B10G10R10UintPack32: return Format::eR10G10B10A2_Uint;
+            case vk::Format::eBc1RgbaUnormBlock: return Format::eBC1_Rgba_Unorm;
+            case vk::Format::eBc1RgbaSrgbBlock: return Format::eBC1_Rgba_Srgb;
+            case vk::Format::eBc1RgbUnormBlock: return Format::eBC1_Rgb_Unorm;
+            case vk::Format::eBc1RgbSrgbBlock: return Format::eBC1_Rgb_Srgb;
+            case vk::Format::eBc2UnormBlock: return Format::eBC2_Unorm;
+            case vk::Format::eBc2SrgbBlock: return Format::eBC2_Srgb;
+            case vk::Format::eBc3UnormBlock: return Format::eBC3_Unorm;
+            case vk::Format::eBc3SrgbBlock: return Format::eBC3_Srgb;
+            case vk::Format::eBc4UnormBlock: return Format::eBC4_Unorm;
+            case vk::Format::eBc4SnormBlock: return Format::eBC4_Snorm;
+            case vk::Format::eBc5UnormBlock: return Format::eBC5_Unorm;
+            case vk::Format::eBc5SnormBlock: return Format::eBC5_Snorm;
+            case vk::Format::eBc6HSfloatBlock: return Format::eBC6H_Float;
+            case vk::Format::eBc6HUfloatBlock: return Format::eBC6H_Ufloat;
+            case vk::Format::eBc7UnormBlock: return Format::eBC7_Unorm;
+            case vk::Format::eBc7SrgbBlock: return Format::eBC7_Srgb;
+            case vk::Format::eD32Sfloat: return Format::eD32_Float;
+            case vk::Format::eD16Unorm: return Format::eD16_Unorm;
+            case vk::Format::eD16UnormS8Uint: return Format::eD16_Unorm_S8_Uint;
+            case vk::Format::eD24UnormS8Uint: return Format::eD24_Unorm_S8_Uint;
+            case vk::Format::eD32SfloatS8Uint: return Format::eD32_Float_S8_Uint;
+            default: return Format::eUndefined;
         }
     }
 }

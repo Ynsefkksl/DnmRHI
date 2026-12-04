@@ -7,10 +7,12 @@ namespace DnmRHI::Vk {
     // TODO: VK_KHR_present_mode_fifo_latest_ready
     class Swapchain final : public DnmRHI::Swapchain {
     public:
-        explicit Swapchain(Vk::Device &device, const SwapchainDesc &desc) noexcept;
+        explicit Swapchain(Vk::Device &device, const SwapchainDesc &desc, vk::SurfaceKHR surface) noexcept
+            : DnmRHI::Swapchain(device, desc), m_surface(surface) {}
         ~Swapchain() noexcept;
 
-        virtual Result IReCreate(const SwapchainSettings &settings) noexcept override;
+        virtual SwapchainCapabilities IGetCapabilities() const noexcept override;
+        virtual Result IRecreate(const SwapchainSettings &settings) noexcept override;
         [[nodiscard]] virtual ResultOr<u32> IAcquireNextImage() noexcept override;
 
         [[nodiscard]] auto GetSurface() const noexcept { return m_surface; }
@@ -30,6 +32,9 @@ namespace DnmRHI::Vk {
         [[nodiscard]] auto GetImageAcquireSemaphores() const noexcept { return std::span(m_image_acquire_semaphores); }
         [[nodiscard]] auto GetImageAvailableSemaphore() const noexcept { return std::span(m_image_available_semaphores); }
     private:
+        Result ChangeSwapchainImageLayout() noexcept;
+
+        SwapchainSettings m_settings{};
         vk::SurfaceKHR m_surface{};
         vk::SwapchainKHR m_swapchain{};
         vk::Format m_format{};

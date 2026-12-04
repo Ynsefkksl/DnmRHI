@@ -10,9 +10,9 @@ namespace DnmRHI {
     struct ImageDesc {
         std::string name;
         Extent3D extent{1,1,1};
-        ImageType type;
-        Format format;
-        ImageFlags flags;
+        ImageType type{ImageType::e2D};
+        Format format{Format::eUndefined};
+        ImageFlags flags{};
         u8 mipmap_count = 1;
         SampleCount sample_count = SampleCount::e1;
         

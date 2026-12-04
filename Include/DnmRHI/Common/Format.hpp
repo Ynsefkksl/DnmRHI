@@ -3,7 +3,6 @@
 #include <DnmRHI/Types.hpp>
 
 namespace DnmRHI {
-    // TODO: more swapchain format, (B8G8R8A8 etc.)
     enum class Format : u8 {
         eUndefined,
         eB8G8R8A8_Unorm,

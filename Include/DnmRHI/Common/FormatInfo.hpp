@@ -16,12 +16,12 @@ namespace DnmRHI {
     };
 
     struct FormatInfo {
-        u8 channel_count;
-        u8 byte_size;
-        FormatDataType data_type;
-        b8 is_compressed;
-        u8 block_size;
-        u8 bit_per_pixel;
+        u8 channel_count{};
+        u8 byte_size{};
+        FormatDataType data_type{};
+        b8 is_compressed{};
+        u8 block_size{};
+        u8 bit_per_pixel{};
     };
 
     constexpr auto FormatChannelCount(Format format) noexcept {

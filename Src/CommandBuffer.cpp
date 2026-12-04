@@ -45,7 +45,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
     
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -60,7 +60,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -73,7 +73,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -86,7 +86,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -104,7 +104,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
 
@@ -125,7 +125,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
 
@@ -146,7 +146,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
 
@@ -167,7 +167,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
 
@@ -189,7 +189,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -204,7 +204,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -217,7 +217,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -231,7 +231,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -244,7 +244,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
         }
@@ -259,7 +259,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
     
-            if (m_desc.queue_type != QueueType::eGeneral) {
+            if (c_desc.queue_type != QueueType::eGeneral) {
                 return Result::eInvalidUsage;
             }
     
@@ -279,7 +279,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type > QueueType::eCompute) {
+            if (c_desc.queue_type > QueueType::eCompute) {
                 return Result::eInvalidUsage;
             }
 
@@ -296,7 +296,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type > QueueType::eCompute) {
+            if (c_desc.queue_type > QueueType::eCompute) {
                 return Result::eInvalidUsage;
             }
 
@@ -314,7 +314,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type > QueueType::eCompute) {
+            if (c_desc.queue_type > QueueType::eCompute) {
                 return Result::eInvalidUsage;
             }
 
@@ -332,7 +332,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type > QueueType::eCompute) {
+            if (c_desc.queue_type > QueueType::eCompute) {
                 return Result::eInvalidUsage;
             }
 
@@ -351,7 +351,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type > QueueType::eCompute) {
+            if (c_desc.queue_type > QueueType::eCompute) {
                 return Result::eInvalidUsage;
             }
 
@@ -368,7 +368,7 @@ namespace DnmRHI {
                 return Result::eInvalidUsage;
             }
 
-            if (m_desc.queue_type > QueueType::eCompute) {
+            if (c_desc.queue_type > QueueType::eCompute) {
                 return Result::eInvalidUsage;
             }
         }

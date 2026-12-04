@@ -3,10 +3,11 @@
 #include <DnmRHI/Platform/Vulkan/Buffer.hpp>
 #include <DnmRHI/Platform/Vulkan/ImageView.hpp>
 #include <DnmRHI/Platform/Vulkan/Image.hpp>
+#include <DnmRHI/Utility/Counter.hpp>
 
 namespace DnmRHI::Vk {
     namespace Utility {
-        static vk::DescriptorSetLayout CreateResourceDescriptorSetLayout(Device &device, u32 count) noexcept {
+        static vk::ResultValue<vk::DescriptorSetLayout> CreateResourceDescriptorSetLayout(Device &device, u32 count) noexcept {
             constexpr auto descriptor_type_list = std::array{
                 vk::DescriptorType::eSampledImage,
                 vk::DescriptorType::eStorageImage,
@@ -53,8 +54,8 @@ namespace DnmRHI::Vk {
             return device.GetDevice().createDescriptorSetLayout(create_info, device.GetAllocationCallbacks());
         }
 
-        static vk::DescriptorSetLayout CreateSamplerDescriptorSetLayout(Device &device, vk::DescriptorType type, u32 count) noexcept {
-            const auto bindless_binding_flags 
+        static vk::ResultValue<vk::DescriptorSetLayout> CreateSamplerDescriptorSetLayout(Device &device, u32 count) noexcept {
+            constexpr auto bindless_binding_flags 
                 = vk::DescriptorBindingFlagBits::eUpdateUnusedWhilePending 
                 | vk::DescriptorBindingFlagBits::ePartiallyBound;
     
@@ -66,12 +67,12 @@ namespace DnmRHI::Vk {
             const auto binding 
                 = vk::DescriptorSetLayoutBinding{}
                     .setBinding(0)
-                    .setDescriptorType(type)
+                    .setDescriptorType(vk::DescriptorType::eSampler)
                     .setDescriptorCount(count)
                     .setStageFlags(vk::ShaderStageFlagBits::eAll)
                     ;
     
-            vk::DescriptorSetLayoutCreateFlags layout_flags = vk::DescriptorSetLayoutCreateFlagBits::eDescriptorBufferEXT;
+            constexpr vk::DescriptorSetLayoutCreateFlags layout_flags = vk::DescriptorSetLayoutCreateFlagBits::eDescriptorBufferEXT;
     
             const auto create_info
                 = vk::DescriptorSetLayoutCreateInfo{}
@@ -83,7 +84,7 @@ namespace DnmRHI::Vk {
             return device.GetDevice().createDescriptorSetLayout(create_info, device.GetAllocationCallbacks());
         }
     
-        static vk::PipelineLayout CreatePipelineLayout(Device &device, std::span<const vk::DescriptorSetLayout> sets) noexcept {
+        static vk::ResultValue<vk::PipelineLayout> CreatePipelineLayout(Device &device, std::span<const vk::DescriptorSetLayout> sets) noexcept {
             const auto push_constant = vk::PushConstantRange{vk::ShaderStageFlagBits::eAll, 0, c_Push_Constant_Size};
     
             const auto create_info
@@ -93,6 +94,22 @@ namespace DnmRHI::Vk {
                     ;
     
             return device.GetDevice().createPipelineLayout(create_info, device.GetAllocationCallbacks());
+        }
+
+        static VkResult CreateBuffer(Device &device, const vk::BufferCreateInfo &create_info, u32 align, DescriptorMemoryInfo &buffer) noexcept {
+            VmaAllocationCreateInfo alloc_create_info{};
+            alloc_create_info.requiredFlags = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+            alloc_create_info.flags |= VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
+            alloc_create_info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+
+            VmaAllocationInfo alloc_info;
+            const auto res = vmaCreateBufferWithAlignment(device.GetAllocator(), (VkBufferCreateInfo *)&create_info, &alloc_create_info, align, (VkBuffer *)&buffer.buffer, &buffer.allocation, &alloc_info);
+            if (res != VK_SUCCESS)
+                return res;
+
+            buffer.mapped_ptr = static_cast<u8 *>(alloc_info.pMappedData);
+            buffer.device_address = device.GetDevice().getBufferAddress(buffer.buffer);
+            return res;
         }
     }
 
@@ -115,57 +132,116 @@ namespace DnmRHI::Vk {
             ;
     }
 
-    DescriptorManagerBuffer::DescriptorManagerBuffer(Device &device) : DescriptorManager(device),
-        m_samplers(m_device.GetSettings().sampler_count) {
+    DescriptorManager::~DescriptorManager() noexcept {
+        vmaDestroyBuffer(m_device.GetAllocator(), (VkBuffer)c_resource_buffer, c_resource_alloc);
+        vmaDestroyBuffer(m_device.GetAllocator(), (VkBuffer)c_sampler_buffer, c_sampler_alloc);
+    }
 
-        m_resource_set_layout = Utility::CreateResourceDescriptorSetLayout(m_device, m_device.GetSettings().resource_count);
-        m_sampler_set_layout = Utility::CreateSamplerDescriptorSetLayout(m_device, vk::DescriptorType::eSampler, m_device.GetSettings().sampler_count);
-        SET_DEBUG_NAME_VK_OBJECT(m_device.GetDevice(), m_resource_set_layout, "ResourceSetLayout");
-        SET_DEBUG_NAME_VK_OBJECT(m_device.GetDevice(), m_sampler_set_layout, "SamplerSetLayout");
+    ResultOr<DescriptorManagerBuffer *> DescriptorManagerBuffer::Create(Vk::Device &device) noexcept {
+        DescriptorMemoryInfo resource_buffer{};
+        DescriptorMemoryInfo sampler_buffer{};
 
-        m_resource_layout_size = m_device.GetDevice().getDescriptorSetLayoutSizeEXT(m_resource_set_layout);
-        m_sampler_layout_size = m_device.GetDevice().getDescriptorSetLayoutSizeEXT(m_sampler_set_layout);
+        DescriptorBufferManagerInfo manager_info{};
 
-        const auto layouts = {m_resource_set_layout, m_sampler_set_layout};
-        m_pipeline_layout = Utility::CreatePipelineLayout(m_device, layouts);
-        SET_DEBUG_NAME_VK_OBJECT(m_device.GetDevice(), m_pipeline_layout, "GlobalPipelineLayout");
+        vk::PhysicalDeviceDescriptorBufferPropertiesEXT dst_buffer_properties{};
+        {
+            vk::PhysicalDeviceProperties2 properties2{};
+            properties2.pNext = &dst_buffer_properties;
+            device.GetPhysicalDevice().getProperties2(&properties2);
+        }
+
+        manager_info.samplers = static_cast<vk::Sampler *>(
+            ::operator new(device.GetSettings().sampler_count * sizeof(vk::Sampler), std::align_val_t{alignof(vk::Sampler)}, std::nothrow)
+        );
+
+        std::fill_n(manager_info.samplers, device.GetSettings().sampler_count, vk::Sampler{});
+
+        {
+            const auto layout_or_result = Utility::CreateResourceDescriptorSetLayout(device, device.GetSettings().resource_count);
+            if (!layout_or_result.has_value()) {
+                device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                    std::format("Failed to vkCreateDescriptorSetLayout for resource, vk::Result: {}", vk::to_string(layout_or_result.result)));
+                return std::unexpected{Vk_To(layout_or_result.result)};
+            }
+            manager_info.resource_set_layout = layout_or_result.value;
+        }
+        {
+            const auto layout_or_result = Utility::CreateSamplerDescriptorSetLayout(device, device.GetSettings().sampler_count);
+            if (!layout_or_result.has_value()) {
+                device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                    std::format("Failed to vkCreateDescriptorSetLayout for sampler, vk::Result: {}", vk::to_string(layout_or_result.result)));
+                return std::unexpected{Vk_To(layout_or_result.result)};
+            }
+            manager_info.sampler_set_layout = layout_or_result.value;
+        }
+        manager_info.resource_descriptor_size = std::max({dst_buffer_properties.uniformBufferDescriptorSize, dst_buffer_properties.storageImageDescriptorSize, dst_buffer_properties.sampledImageDescriptorSize});
+        manager_info.sampler_descriptor_size = dst_buffer_properties.samplerDescriptorSize;
+        SET_DEBUG_NAME_VK_OBJECT(device.GetDevice(), manager_info.resource_set_layout, "ResourceSetLayout");
+        SET_DEBUG_NAME_VK_OBJECT(device.GetDevice(), manager_info.sampler_set_layout, "SamplerSetLayout");
+
+        const auto layouts = std::array{manager_info.sampler_set_layout, manager_info.resource_set_layout};
+        {
+            const auto layout_or_result = Utility::CreatePipelineLayout(device, layouts);
+            if (!layout_or_result.has_value()) {
+                device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                    std::format("Failed to vkCreatePipelineLayout, vk::Result: {}", vk::to_string(layout_or_result.result)));
+                return std::unexpected{Vk_To(layout_or_result.result)};
+            }
+            manager_info.pipeline_layout = layout_or_result.value;
+        }
+        SET_DEBUG_NAME_VK_OBJECT(device.GetDevice(), manager_info.pipeline_layout, "GlobalPipelineLayout");
 
         auto buff_create_info 
             = vk::BufferCreateInfo{}
                 .setSharingMode(vk::SharingMode::eExclusive)
-                .setSize(m_resource_layout_size)
+                .setSize(device.GetDevice().getDescriptorSetLayoutSizeEXT(manager_info.resource_set_layout))
                 .setUsage(vk::BufferUsageFlagBits::eResourceDescriptorBufferEXT | vk::BufferUsageFlagBits::eShaderDeviceAddress)
                 ;
+    
+        VkResult res;
+        res = Utility::CreateBuffer(device, buff_create_info, 16, resource_buffer);
+        if (res != VK_SUCCESS) {
+            device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to vmaCreateBufferWithAlignment for resource buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
+            return std::unexpected(Vk_To(vk::Result(res)));
+        }
 
-        m_resource_buffer = std::make_unique<InternalBuffer>(m_device, buff_create_info, MemoryType::eDevice, HostMemoryAccess::eWrite);
-        m_resource_buffer_address = m_resource_buffer->GetDeviceAddress();
-        auto buffer = m_resource_buffer->GetBuffer();
-        SET_DEBUG_NAME_VK_OBJECT(m_device.GetDevice(), buffer, "ResourceDescriptorBuffer");
+        SET_DEBUG_NAME_VK_OBJECT(device.GetDevice(), resource_buffer.buffer, "ResourceDescriptorBuffer");
 
         buff_create_info 
-                .setSize(m_sampler_layout_size)
+                .setSize(device.GetDevice().getDescriptorSetLayoutSizeEXT(manager_info.sampler_set_layout))
                 .setUsage(vk::BufferUsageFlagBits::eSamplerDescriptorBufferEXT | vk::BufferUsageFlagBits::eShaderDeviceAddress)
                 ;
                 
-        m_sampler_buffer = std::make_unique<InternalBuffer>(m_device, buff_create_info, MemoryType::eDevice, HostMemoryAccess::eWrite);
-        m_sampler_buffer_address = m_sampler_buffer->GetDeviceAddress();
-        buffer = m_sampler_buffer->GetBuffer();
-        SET_DEBUG_NAME_VK_OBJECT(m_device.GetDevice(), buffer, "SamplerDescriptorBuffer");
+        res = Utility::CreateBuffer(device, buff_create_info, 16, sampler_buffer);
+        if (res != VK_SUCCESS) {
+            device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to vmaCreateBufferWithAlignment for resource buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
+            return std::unexpected(Vk_To(vk::Result(res)));
+        }
+
+        SET_DEBUG_NAME_VK_OBJECT(device.GetDevice(), sampler_buffer.buffer, "SamplerDescriptorBuffer");
+
+        return new DescriptorManagerBuffer(device, resource_buffer, sampler_buffer, manager_info);
     }
 
-    DescriptorManagerBuffer::~DescriptorManagerBuffer() {
-        m_device.GetDevice().destroy(m_resource_set_layout, m_device.GetAllocationCallbacks());
-        m_device.GetDevice().destroy(m_sampler_set_layout, m_device.GetAllocationCallbacks());
-        m_device.GetDevice().destroy(m_pipeline_layout, m_device.GetAllocationCallbacks());
+    DescriptorManagerBuffer::~DescriptorManagerBuffer() noexcept {
+        m_device.GetDevice().destroy(c_resource_set_layout, m_device.GetAllocationCallbacks());
+        m_device.GetDevice().destroy(c_sampler_set_layout, m_device.GetAllocationCallbacks());
+        m_device.GetDevice().destroy(c_pipeline_layout, m_device.GetAllocationCallbacks());
 
-        for (const auto sampler : m_samplers) {
+        const auto sampler_count = m_device.GetSettings().sampler_count;
+        for (const auto i : Counter(sampler_count)) {
+            const auto sampler = c_samplers[i];
             if (sampler == VK_NULL_HANDLE) continue;
             m_device.GetDevice().destroy(sampler, m_device.GetAllocationCallbacks());
         }
+
+        ::operator delete(c_samplers, sampler_count * sizeof(vk::Sampler), std::align_val_t{alignof(vk::Sampler)});
     }
     
     void DescriptorManagerBuffer::PushConstants(vk::CommandBuffer cmd_buffer, const void *data, u32 size, u32 offset) const noexcept {
-        cmd_buffer.pushConstants(m_pipeline_layout, vk::ShaderStageFlagBits::eAll, offset, size, data);
+        cmd_buffer.pushConstants(c_pipeline_layout, vk::ShaderStageFlagBits::eAll, offset, size, data);
     }
 
     void DescriptorManagerBuffer::BindCommandBuffer(vk::CommandBuffer cmd_buffer) const noexcept {
@@ -173,47 +249,45 @@ namespace DnmRHI::Vk {
             = std::array{
                 vk::DescriptorBufferBindingInfoEXT{}
                 .setUsage(vk::BufferUsageFlagBits::eSamplerDescriptorBufferEXT)
-                .setAddress(m_sampler_buffer_address),
+                .setAddress(c_sampler_buffer_address),
                 vk::DescriptorBufferBindingInfoEXT{}
                 .setUsage(vk::BufferUsageFlagBits::eResourceDescriptorBufferEXT)
-                .setAddress(m_resource_buffer_address),
+                .setAddress(c_resource_buffer_address),
             };
 
         cmd_buffer.bindDescriptorBuffersEXT(bind_info);
 
         cmd_buffer.setDescriptorBufferOffsetsEXT(
             vk::PipelineBindPoint::eGraphics,
-            m_pipeline_layout, 
+            c_pipeline_layout, 
             0, 
             {0, 1}, 
             {0, 0});
 
         cmd_buffer.setDescriptorBufferOffsetsEXT(
             vk::PipelineBindPoint::eCompute,
-            m_pipeline_layout, 
+            c_pipeline_layout, 
             0, 
             {0, 1}, 
             {0, 0});
 
         cmd_buffer.setDescriptorBufferOffsetsEXT(
             vk::PipelineBindPoint::eRayTracingKHR,
-            m_pipeline_layout, 
+            c_pipeline_layout, 
             0, 
             {0, 1}, 
             {0, 0});
     }
 
-    void DescriptorManagerBuffer::WriteResourceDescriptor(u32 index, vk::DescriptorType type, vk::DescriptorDataEXT data) {
-        const auto offset = m_device.GetDevice().getDescriptorSetLayoutBindingOffsetEXT(m_resource_set_layout, index);
-
+    void DescriptorManagerBuffer::WriteResourceDescriptor(u32 index, vk::DescriptorType type, vk::DescriptorDataEXT data) const noexcept {
         m_device.GetDevice().getDescriptorEXT(
                 vk::DescriptorGetInfoEXT{}.setType(type).setData(data),
                 1, 
-                GetResourceHostPtr() + offset
+                GetResourceHostPtr() + (index * c_resource_dst_size)
             );
     }
 
-    void DescriptorManagerBuffer::WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource)  {
+    vk::Result DescriptorManagerBuffer::WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource) const noexcept {
         const auto descriptor_buffer_info
             = vk::DescriptorAddressInfoEXT{}
                 .setAddress(buffer.GetDeviceAddress() + subresource.offset)
@@ -221,33 +295,42 @@ namespace DnmRHI::Vk {
                 ;
 
         WriteResourceDescriptor(index, vk::DescriptorType::eUniformBuffer, &descriptor_buffer_info);
+        return vk::Result::eSuccess;
     }
 
-    void DescriptorManagerBuffer::WriteSampledImageDescriptor(u32 index, ImageView &image_view) {
+    vk::Result DescriptorManagerBuffer::WriteSampledImageDescriptor(u32 index, ImageView &image_view) const noexcept {
         const auto descriptor_image_info
             = vk::DescriptorImageInfo{}
-                .setImageLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_DefaultLayout)
+                .setImageLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_default_layout)
                 .setImageView(image_view.GetImageView())
                 ;
 
         WriteResourceDescriptor(index, vk::DescriptorType::eSampledImage, &descriptor_image_info);
+        return vk::Result::eSuccess;
     }
 
-    void DescriptorManagerBuffer::WriteStorageImageDescriptor(u32 index, ImageView &image_view) {
+    vk::Result DescriptorManagerBuffer::WriteStorageImageDescriptor(u32 index, ImageView &image_view) const noexcept {
         const auto descriptor_image_info
             = vk::DescriptorImageInfo{}
-                .setImageLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_DefaultLayout)
+                .setImageLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_default_layout)
                 .setImageView(image_view.GetImageView())
                 ;
 
         WriteResourceDescriptor(index, vk::DescriptorType::eStorageImage, &descriptor_image_info);
+        return vk::Result::eSuccess;
     }
 
-    void DescriptorManagerBuffer::WriteSamplerDescriptor(u32 index, const SamplerDesc &sampler_desc) {
-        const auto sampler = m_device.GetDevice().createSampler(GetSamplerCreateInfo(sampler_desc), m_device.GetAllocationCallbacks());
-        
+    vk::Result DescriptorManagerBuffer::WriteSamplerDescriptor(u32 index, const SamplerDesc &sampler_desc) const noexcept {
+        const auto sampler_or_result = m_device.GetDevice().createSampler(GetSamplerCreateInfo(sampler_desc), m_device.GetAllocationCallbacks());
+        if (!sampler_or_result.has_value()) {
+            m_device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to vkCreateSampler, vk::Result: {}", vk::to_string(sampler_or_result.result)));
+            return sampler_or_result.result;
+        }
+        const auto sampler = sampler_or_result.value;
+
         {
-            auto &sampler_in_vector = m_samplers[index];
+            auto &sampler_in_vector = c_samplers[index];
     
             if (sampler_in_vector != VK_NULL_HANDLE) {
                 m_device.GetDevice().destroy(sampler_in_vector, m_device.GetAllocationCallbacks());
@@ -261,56 +344,59 @@ namespace DnmRHI::Vk {
                 1, 
                 GetSamplerHostPtr() + (index * m_device.GetVulkanDeviceProperties().sampler_descriptor_size)
             );
+        return vk::Result::eSuccess;
     }
 
-    DescriptorManagerHeap::DescriptorManagerHeap(Device &device) 
-    : DescriptorManager(device), 
-    c_ResourceHeapOffset(
-        m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap * m_device.GetSettings().resource_count
-    ), 
-    c_SamplerHeapOffset(
-        m_device.GetVulkanDeviceProperties().sampler_descriptor_size_for_heap * m_device.GetSettings().sampler_count
-    )
-    {
+    ResultOr<DescriptorManagerHeap *> DescriptorManagerHeap::Create(Vk::Device &device) noexcept {
+        DescriptorMemoryInfo resource_buffer{};
+        DescriptorMemoryInfo sampler_buffer{};
+
+        DescriptorHeapManagerInfo manager_info{};
+
+        vk::PhysicalDeviceDescriptorHeapPropertiesEXT dst_heap_properties{};
+        {
+            vk::PhysicalDeviceProperties2 properties2{};
+            properties2.pNext = &dst_heap_properties;
+            device.GetPhysicalDevice().getProperties2(&properties2);
+        }
+        
+        manager_info.resource_size = std::max(dst_heap_properties.imageDescriptorSize, dst_heap_properties.bufferDescriptorSize);
+        manager_info.sampler_size = dst_heap_properties.samplerDescriptorSize;
+        manager_info.resource = manager_info.resource_size * device.GetSettings().resource_count;
+        manager_info.sampler = manager_info.sampler_size * device.GetSettings().sampler_count;
+        manager_info.resource_heap_min_reserved_size = dst_heap_properties.minResourceHeapReservedRange;
+        manager_info.sampler_heap_min_reserved_size = dst_heap_properties.minSamplerHeapReservedRange;
+
         auto buff_create_info 
             = vk::BufferCreateInfo{}
                 .setSharingMode(vk::SharingMode::eExclusive)
                 .setUsage(vk::BufferUsageFlagBits::eDescriptorHeapEXT | vk::BufferUsageFlagBits::eShaderDeviceAddress)
-                .setSize((m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap * (m_device.GetSettings().resource_count))
-                        + (m_device.GetVulkanDeviceProperties().resource_heap_min_reserve)
-                    )
-                ;
+                .setSize(manager_info.resource + (manager_info.resource_heap_min_reserved_size));
 
-        m_resource_buffer = std::make_unique<InternalBuffer>(
-            m_device,
-            buff_create_info, 
-            MemoryType::eDevice, 
-            HostMemoryAccess::eWrite,
-            m_device.GetVulkanDeviceProperties().resource_heap_alignment
-        );
-        m_resource_buffer_address = m_resource_buffer->GetDeviceAddress();
+        VkResult res;
+        res = Utility::CreateBuffer(device, buff_create_info, dst_heap_properties.resourceHeapAlignment, resource_buffer);
+        if (res != VK_SUCCESS) {
+            device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to vmaCreateBufferWithAlignment for resource buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
+            return std::unexpected(Vk_To(vk::Result(res)));
+        }
 
-        auto buffer = m_resource_buffer->GetBuffer();
-        SET_DEBUG_NAME_VK_OBJECT(m_device.GetDevice(), buffer, "ResourceDescriptorHeap");
+        SET_DEBUG_NAME_VK_OBJECT(device.GetDevice(), resource_buffer.buffer, "ResourceDescriptorHeap");
 
-        buff_create_info 
-                .setSize((m_device.GetVulkanDeviceProperties().sampler_descriptor_size_for_heap * m_device.GetSettings().sampler_count)
-                        + (m_device.GetVulkanDeviceProperties().sampler_heap_min_reserve)
-                );
+        buff_create_info.setSize(manager_info.sampler + manager_info.sampler_heap_min_reserved_size);
 
-        m_sampler_buffer = std::make_unique<InternalBuffer>(
-            m_device,
-            buff_create_info, 
-            MemoryType::eDevice, 
-            HostMemoryAccess::eWrite,
-            m_device.GetVulkanDeviceProperties().sampler_heap_alignment
-        );
-        buffer = m_sampler_buffer->GetBuffer();
-        SET_DEBUG_NAME_VK_OBJECT(m_device.GetDevice(), buffer, "SamplerDescriptorHeap");
-        m_sampler_buffer_address = m_sampler_buffer->GetDeviceAddress();
+        res = Utility::CreateBuffer(device, buff_create_info, dst_heap_properties.samplerHeapAlignment, sampler_buffer);
+        if (res != VK_SUCCESS) {
+            device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to vmaCreateBufferWithAlignment for sampler buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
+            return std::unexpected(Vk_To(vk::Result(res)));
+        }
+        SET_DEBUG_NAME_VK_OBJECT(device.GetDevice(), sampler_buffer.buffer, "SamplerDescriptorHeap");
+
+        return new DescriptorManagerHeap(device, resource_buffer, sampler_buffer, manager_info);
     }
 
-    void DescriptorManagerHeap::WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource) {
+    vk::Result DescriptorManagerHeap::WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource) const noexcept {
         const auto device_adress_range
             = vk::DeviceAddressRangeEXT{}
                 .setAddress(buffer.GetDeviceAddress() + subresource.offset)
@@ -323,17 +409,18 @@ namespace DnmRHI::Vk {
                 .setData(&device_adress_range)
                 ;
 
-        m_device.GetDevice().writeResourceDescriptorsEXT(
+        return m_device.GetDevice().writeResourceDescriptorsEXT(
             descriptor_info, 
             {{
-                GetResourceHostPtr() + (index * m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap), 
-                m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap}});
+                GetResourceHostPtr() + (index * c_resource_dst_size), 
+                c_resource_dst_size}});
+        return vk::Result::eSuccess;
     }
 
-    void DescriptorManagerHeap::WriteSampledImageDescriptor(u32 index, ImageView &image_view) {
+    vk::Result DescriptorManagerHeap::WriteSampledImageDescriptor(u32 index, ImageView &image_view) const noexcept {
         const auto image_info
             = vk::ImageDescriptorInfoEXT{}
-                .setLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_DefaultLayout)
+                .setLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_default_layout)
                 .setPView(&image_view.GetCreateInfo())
                 ;
 
@@ -343,17 +430,17 @@ namespace DnmRHI::Vk {
                 .setData(&image_info)
                 ;
 
-        m_device.GetDevice().writeResourceDescriptorsEXT(
+        return m_device.GetDevice().writeResourceDescriptorsEXT(
             descriptor_info, 
             {{
-                GetResourceHostPtr() + (index * m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap), 
-                m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap}});
+                GetResourceHostPtr() + (index * c_resource_dst_size), 
+                c_resource_dst_size}});
     }
 
-    void DescriptorManagerHeap::WriteStorageImageDescriptor(u32 index, ImageView &image_view) {
+    vk::Result DescriptorManagerHeap::WriteStorageImageDescriptor(u32 index, ImageView &image_view) const noexcept {
         const auto image_info
             = vk::ImageDescriptorInfoEXT{}
-                .setLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_DefaultLayout)
+                .setLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_default_layout)
                 .setPView(&image_view.GetCreateInfo())
                 ;
 
@@ -363,20 +450,20 @@ namespace DnmRHI::Vk {
                 .setData(&image_info)
                 ;
 
-        m_device.GetDevice().writeResourceDescriptorsEXT(
+        return m_device.GetDevice().writeResourceDescriptorsEXT(
             descriptor_info, 
             {{
-                GetResourceHostPtr() + (index * m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap), 
-                m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap}});
+                GetResourceHostPtr() + (index * c_resource_dst_size), 
+                c_resource_dst_size}});
     }
 
-    void DescriptorManagerHeap::WriteSamplerDescriptor(u32 index, const SamplerDesc &sampler) {
+    vk::Result DescriptorManagerHeap::WriteSamplerDescriptor(u32 index, const SamplerDesc &sampler) const noexcept {
         const auto sampler_create_info = GetSamplerCreateInfo(sampler);
 
-        m_device.GetDevice().writeSamplerDescriptorsEXT(
+        return m_device.GetDevice().writeSamplerDescriptorsEXT(
             sampler_create_info, {{
-                GetSamplerHostPtr() + (index * m_device.GetVulkanDeviceProperties().sampler_descriptor_size_for_heap), 
-                m_device.GetVulkanDeviceProperties().sampler_descriptor_size_for_heap}});
+                GetSamplerHostPtr() + (index * c_sampler_dst_size), 
+                c_sampler_dst_size}});
     }
 
     void DescriptorManagerHeap::PushConstants(vk::CommandBuffer cmd_buffer, const void *data, u32 size, u32 offset) const noexcept {
@@ -389,21 +476,19 @@ namespace DnmRHI::Vk {
         cmd_buffer.bindResourceHeapEXT(
             vk::BindHeapInfoEXT{}
                 .setHeapRange(vk::DeviceAddressRangeEXT{}
-                    .setAddress(m_resource_buffer_address)
-                    .setSize(
-                        m_device.GetVulkanDeviceProperties().resource_descriptor_size_for_heap * (m_device.GetSettings().resource_count)
-                    + m_device.GetVulkanDeviceProperties().resource_heap_min_reserve))
-                .setReservedRangeOffset(c_ResourceHeapOffset)
-                .setReservedRangeSize(m_device.GetVulkanDeviceProperties().resource_heap_min_reserve)
+                    .setAddress(c_resource_buffer_address)
+                    .setSize(c_resource_heap_size + c_resource_heap_min_reserved_size))
+                .setReservedRangeOffset(c_resource_heap_size)
+                .setReservedRangeSize(c_resource_heap_min_reserved_size)
             );
 
         cmd_buffer.bindSamplerHeapEXT(
             vk::BindHeapInfoEXT{}
                 .setHeapRange(vk::DeviceAddressRangeEXT{}
-                    .setAddress(m_sampler_buffer_address)
-                    .setSize((m_device.GetVulkanDeviceProperties().sampler_descriptor_size_for_heap * m_device.GetSettings().sampler_count) + m_device.GetVulkanDeviceProperties().sampler_heap_min_reserve))
-                .setReservedRangeOffset(c_SamplerHeapOffset)
-                .setReservedRangeSize(m_device.GetVulkanDeviceProperties().sampler_heap_min_reserve)
+                    .setAddress(c_sampler_buffer_address)
+                    .setSize(c_sampler_heap_size + c_sampler_heap_min_reserved_size))
+                .setReservedRangeOffset(c_sampler_heap_size)
+                .setReservedRangeSize(c_sampler_heap_min_reserved_size)
             );
     }
 }

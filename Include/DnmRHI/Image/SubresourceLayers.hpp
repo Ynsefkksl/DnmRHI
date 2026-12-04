@@ -7,7 +7,7 @@ namespace DnmRHI {
         u16 base_layer{0};
         u16 layer_count{1};
         u8 mipmap_level{0};
-        AspectFlags aspect_flags;
+        AspectFlags aspect_flags{AspectFlagBit::eColor};
 
         constexpr auto &SetBaseLayer(u16 layer) noexcept { this->base_layer = layer; return *this; }
         constexpr auto &SetLayerCount(u16 count) noexcept { this->layer_count = count; return *this; }

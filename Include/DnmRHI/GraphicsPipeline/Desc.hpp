@@ -94,12 +94,12 @@ namespace DnmRHI {
     };
 
     struct StencilOpState {
-        StencilOp depth_fail_op;
-        StencilOp fail_op;
-        StencilOp pass_op;
-        CompareOp compare_op;
-        u8 compare_mask;
-        u8 write_mask;
+        StencilOp depth_fail_op{};
+        StencilOp fail_op{};
+        StencilOp pass_op{};
+        CompareOp compare_op{};
+        u8 compare_mask{};
+        u8 write_mask{};
 
         constexpr auto &SetDepthFailOp(StencilOp op) noexcept { this->depth_fail_op = op; return *this; }
         constexpr auto &SetFailOp(StencilOp op) noexcept { this->fail_op = op; return *this; }
@@ -110,13 +110,13 @@ namespace DnmRHI {
     };
 
     struct DepthStencilState {
-        Format attachment_format;
-        CompareOp depth_test_compare_op;
-        StencilOpState stencil_front_op;
-        StencilOpState stencil_back_op;
-        b8 depth_test_enable;
-        b8 depth_write_enable;
-        b8 stencil_test_enable;
+        Format attachment_format{};
+        CompareOp depth_test_compare_op{};
+        StencilOpState stencil_front_op{};
+        StencilOpState stencil_back_op{};
+        b8 depth_test_enable{};
+        b8 depth_write_enable{};
+        b8 stencil_test_enable{};
 
         constexpr auto &SetAttachmentFormat(Format format) noexcept { this->attachment_format = format; return *this; }
         constexpr auto &SetDepthTestCompareOp(CompareOp op) noexcept { this->depth_test_compare_op = op; return *this; }
@@ -128,17 +128,17 @@ namespace DnmRHI {
     };
 
     struct ColorOutput {
-        Format format;
+        Format format{};
         ColorComponentFlags color_write_mask{ColorComponentFlagBit::eR | ColorComponentFlagBit::eG | ColorComponentFlagBit::eB | ColorComponentFlagBit::eA};
         
-        b8 blend_enable;
+        b8 blend_enable{};
 
-        BlendFactor src_color_blend_factor;
-        BlendFactor dst_color_blend_factor;
-        BlendOp color_blend_op;
-        BlendFactor src_alpha_blend_factor;
-        BlendFactor dst_alpha_blend_factor;
-        BlendOp alpha_blend_op;
+        BlendFactor src_color_blend_factor{};
+        BlendFactor dst_color_blend_factor{};
+        BlendOp color_blend_op{};
+        BlendFactor src_alpha_blend_factor{};
+        BlendFactor dst_alpha_blend_factor{};
+        BlendOp alpha_blend_op{};
 
         constexpr auto &SetFormat(Format format) noexcept { this->format = format; return *this; }
         constexpr auto &SetBlendEnable(b8 enable) noexcept { this->blend_enable = enable; return *this; }
@@ -152,18 +152,18 @@ namespace DnmRHI {
     };
 
     struct ColorOutputState {
-        std::vector<ColorOutput> color_attachment_formats;
+        std::vector<ColorOutput> color_attachment_formats{};
 
         constexpr auto &SetColorAttachmentFormats(std::span<const ColorOutput> formats) noexcept { this->color_attachment_formats = std::vector<ColorOutput>(formats.begin(), formats.end()); return *this; }
         constexpr auto &SetColorAttachmentFormats(std::initializer_list<ColorOutput> formats) noexcept { this->color_attachment_formats = std::vector<ColorOutput>(formats); return *this; }
     };
 
     struct GraphicsPipelineDesc {
-        std::string name;
-        std::span<const Shader *const> shaders;
-        RasterizationState rasterization_state;
-        ColorOutputState color_output_state;
-        DepthStencilState depth_stencil_state;
+        std::string name{};
+        std::span<const Shader *const> shaders{};
+        RasterizationState rasterization_state{};
+        ColorOutputState color_output_state{};
+        DepthStencilState depth_stencil_state{};
         
         constexpr auto &SetName(std::string_view name) noexcept { this->name = name; return *this; }
         constexpr auto &SetShaders(std::span<const Shader *const> shader_byte_codes) noexcept { this->shaders = shader_byte_codes; return *this; }

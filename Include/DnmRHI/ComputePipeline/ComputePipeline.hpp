@@ -5,10 +5,10 @@
 namespace DnmRHI {
     class ComputePipeline : public Object {
     protected:
-        explicit ComputePipeline(Device &device, const ComputePipelineDesc &desc) noexcept : m_desc(desc), Object(device, ObjectType::eComputePipeline) {}
+        explicit ComputePipeline(Device &device, const ComputePipelineDesc &desc) noexcept : c_desc(desc), Object(device, ObjectType::eComputePipeline) {}
     public:
-        [[nodiscard]] const auto &GetDesc() const noexcept { return m_desc; }
+        [[nodiscard]] const auto &GetDesc() const noexcept { return c_desc; }
     protected:
-        ComputePipelineDesc m_desc;
+        const ComputePipelineDesc c_desc;
     };
 }

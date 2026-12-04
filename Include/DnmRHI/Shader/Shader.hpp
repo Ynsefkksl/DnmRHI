@@ -11,19 +11,29 @@ namespace DnmRHI {
 
         ~Shader() noexcept {
             if (m_byte_code)
-                delete m_byte_code;
+                ::operator delete(const_cast<u8 *>(m_byte_code), std::align_val_t{16});
         }
 
         Shader(const Shader &) = delete;
         Shader &operator=(const Shader &) = delete;
-        Shader(Shader &&o) noexcept
-            : m_byte_code(o.m_byte_code), m_byte_code_size(o.m_byte_code_size) {
+        Shader(Shader &&o) noexcept {
+            if (m_byte_code) delete m_byte_code;
+
+            m_byte_code = o.m_byte_code;
+            m_byte_code_size = o.m_byte_code_size;
+
             o.m_byte_code = nullptr;
             o.m_byte_code_size = 0;
         }
         Shader &operator=(Shader &&o) noexcept {
             if (this != &o) {
-                (*this) = std::move(o);
+                if (m_byte_code) delete m_byte_code;
+
+                m_byte_code = o.m_byte_code;
+                m_byte_code_size = o.m_byte_code_size;
+
+                o.m_byte_code = nullptr;
+                o.m_byte_code_size = 0;
             }
             return *this;
         }

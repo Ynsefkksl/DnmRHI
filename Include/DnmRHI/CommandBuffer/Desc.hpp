@@ -10,9 +10,9 @@ namespace DnmRHI {
     };
 
     struct CommandBufferDesc { 
-        std::string name;
-        CommandBufferType type;
-        QueueType queue_type;
+        std::string name{};
+        CommandBufferType type{CommandBufferType::ePrimary};
+        QueueType queue_type{QueueType::eGeneral};
         
         constexpr auto &SetName(std::string_view name) noexcept { this->name = name; return *this; }
         constexpr auto &SetType(CommandBufferType type) noexcept { this->type = type; return *this; }
