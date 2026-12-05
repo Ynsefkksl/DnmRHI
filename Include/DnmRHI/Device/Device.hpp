@@ -3,6 +3,7 @@
 #include <DnmRHI/Common/Subresource.hpp>
 #include <DnmRHI/Common/ShaderStages.hpp>
 #include <DnmRHI/Shader/Shader.hpp>
+#include <DnmRHI/Image/SampleCount.hpp>
 #include <functional>
 #include <span>
 #include <array>
@@ -88,6 +89,7 @@ namespace DnmRHI {
         u16 subgroup_size;
         u16 min_subgroup_size;
         u16 max_subgroup_size;
+        SampleCountFlags sample_counts;
     };
 
     struct DeviceSettings {
@@ -105,6 +107,7 @@ namespace DnmRHI {
         constexpr auto &SetSamplerCount(u32 sampler_count) noexcept { this->sampler_count = sampler_count; return *this; }
 
         constexpr auto &SetDebugCallback(DebugCallbackFn callback) noexcept { this->debug_callback = std::move(callback); return *this; }
+        constexpr auto &SetShaderDebug(b8 shader_debug) noexcept { this->shader_debug = shader_debug; return *this; }
         constexpr auto &SetRHIValidation(b8 rhi_validation) noexcept { this->rhi_validation = rhi_validation; return *this; }
         constexpr auto &SetApiValidationLayer(b8 api_validation_layer) noexcept { this->api_validation_layer = api_validation_layer; return *this; }
         constexpr auto &SetGpuAssistedValidation(b8 gpu_assisted_validaiton) noexcept { this->gpu_assisted_validaiton = gpu_assisted_validaiton; return *this; }

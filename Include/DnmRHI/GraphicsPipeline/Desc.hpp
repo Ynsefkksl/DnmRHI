@@ -78,7 +78,7 @@ namespace DnmRHI {
         FrontFace front_face = FrontFace::eClockwise;
         PolygonMode polygon_mode = PolygonMode::eFill;
         CullMode cull_mode = CullMode::eNone;
-        SampleCount sample_count = SampleCount::e1;
+        SampleCountFlagBit sample_count = SampleCountFlagBit::e1;
         b8 sample_shading_enable = false;
         u8 viewport_count{1};
         u8 scissor_count{1};
@@ -87,7 +87,7 @@ namespace DnmRHI {
         constexpr RasterizationState &SetFrontFace(FrontFace face) noexcept { this->front_face = face; return *this; }
         constexpr RasterizationState &SetPolygonMode(PolygonMode mode) noexcept { this->polygon_mode = mode; return *this; }
         constexpr RasterizationState &SetCullMode(CullMode mode) noexcept { this->cull_mode = mode; return *this; }
-        constexpr RasterizationState &SetSampleCount(SampleCount count) noexcept { this->sample_count = count; return *this; }
+        constexpr RasterizationState &SetSampleCount(SampleCountFlagBit count) noexcept { this->sample_count = count; return *this; }
         constexpr RasterizationState &SetSampleShadingEnable(b8 enable) noexcept { this->sample_shading_enable = enable; return *this; }
         constexpr RasterizationState &SetScissorCount(u8 count) noexcept { this->viewport_count = count; return *this; }
         constexpr RasterizationState &SetViewportCount(u8 count) noexcept { this->scissor_count = count; return *this; }

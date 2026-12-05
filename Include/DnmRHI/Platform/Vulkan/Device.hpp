@@ -47,20 +47,6 @@ namespace DnmRHI::Vk {
 
     struct DeviceProperties {
         std::array<u8, VK_UUID_SIZE> pipeline_cache_uuid;
-        // TODO: add api for real sample map
-        std::array<vk::SampleCountFlagBits, 4> sample_map{};
-
-        u32 resource_descriptor_size; // max(sampled, storage image and ubo size)
-        u32 sampler_descriptor_size;
-
-        u32 resource_descriptor_size_for_heap;
-        u32 sampler_descriptor_size_for_heap;
-
-        u32 resource_heap_min_reserve;
-        u32 sampler_heap_min_reserve;
-
-        u32 sampler_heap_alignment;
-        u32 resource_heap_alignment;
     };
 
     class Device final : public DnmRHI::Device {
@@ -118,17 +104,12 @@ namespace DnmRHI::Vk {
         [[nodiscard]] auto GetVulkanSettings() const noexcept { return m_vk_settings; }
         [[nodiscard]] auto GetVulkanDeviceProperties() const noexcept { return m_vk_device_properties; }
         [[nodiscard]] auto GetVulkanDeviceFeatures() const noexcept { return m_vk_device_features; }
-
-        [[nodiscard]] auto GetSamples(DnmRHI::SampleCount sample) const noexcept {
-            return m_vk_device_properties.sample_map[static_cast<u8>(sample)];
-        }
     private:
-        // TODO: these func should be return Result
-        void CreateInstance(const VpFunctions &vp_functions) noexcept;
-        void CreateDevice(const VpFunctions &vp_functions) noexcept;
-        void CreateVmaAllocator() noexcept;
-        void CreateDescriptorManager() noexcept;
-        void CreateSlangSession() noexcept;
+        Result CreateInstance(const VpFunctions &vp_functions) noexcept;
+        Result CreateDevice(const VpFunctions &vp_functions) noexcept;
+        Result CreateVmaAllocator() noexcept;
+        Result CreateDescriptorManager() noexcept;
+        Result CreateSlangSession() noexcept;
 
         vk::detail::DynamicLoader m_dl{};
         vk::Instance m_instance{};

@@ -531,6 +531,8 @@ namespace DnmRHI {
             }
         }
 
+
+
         const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
         auto *shader_byte_code = ::operator new(
             code_blob->getBufferSize() + header_size, 

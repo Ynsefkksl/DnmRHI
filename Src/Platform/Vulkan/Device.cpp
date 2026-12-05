@@ -322,6 +322,16 @@ namespace DnmRHI {
                 = blocks.contains("OpacityMicromap");
         }
 
+        {
+            const vk::SampleCountFlags supported_samples = device.getProperties().limits.framebufferColorSampleCounts;
+
+            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e1) != vk::SampleCountFlagBits::e1) ? SampleCountFlagBit::e1 : SampleCountFlagBit{0};
+            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e2) != vk::SampleCountFlagBits::e2) ? SampleCountFlagBit::e2 : SampleCountFlagBit{0};
+            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e4) != vk::SampleCountFlagBits::e4) ? SampleCountFlagBit::e4 : SampleCountFlagBit{0};
+            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e8) != vk::SampleCountFlagBits::e8) ? SampleCountFlagBit::e8 : SampleCountFlagBit{0};
+            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e16) != vk::SampleCountFlagBits::e16) ? SampleCountFlagBit::e16 : SampleCountFlagBit{0};
+        }
+
         return device_info_out;
     }
 
@@ -466,7 +476,7 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
 
-    void Device::CreateInstance(const VpFunctions &vp_functions) noexcept {
+    Result Device::CreateInstance(const VpFunctions &vp_functions) noexcept {
         std::vector<const char *> extensions;
         std::vector<const char *> layers;
 
@@ -501,13 +511,13 @@ namespace DnmRHI::Vk {
                 });
 
         if (GetSettings().api_validation_layer) {
-            if (debug_utils_it == supported_blocks.end()) return;
+            if (debug_utils_it == supported_blocks.end()) return Result::eUnknown;
 
             b8 validation_layer_supported;
             for (const auto &prop : vk::enumerateInstanceLayerProperties().value)
                 if (std::string(prop.layerName) == "VK_LAYER_KHRONOS_validation") validation_layer_supported = true;
 
-            if (!validation_layer_supported) return;
+            if (!validation_layer_supported) return Result::eUnknown;
 
             layers.emplace_back("VK_LAYER_KHRONOS_validation");
         }
@@ -570,7 +580,7 @@ namespace DnmRHI::Vk {
         vp_instance_create_info.pEnabledProfileBlocks = supported_blocks.data();
 
         auto result = vpCreateInstance(vp_functions, &vp_instance_create_info, TO_C_CONST_PTR(*GetAllocationCallbacks()), reinterpret_cast<VkInstance *>(&m_instance));
-        if (result != VK_SUCCESS) return;
+        if (result != VK_SUCCESS) return Vk_To(vk::Result(result));
 
         VULKAN_HPP_DEFAULT_DISPATCHER.init(m_instance);
 
@@ -578,13 +588,14 @@ namespace DnmRHI::Vk {
             const auto debug_messenger_or_res = m_instance.createDebugUtilsMessengerEXT(debug_create_info, GetAllocationCallbacks());
             if (debug_messenger_or_res.result != vk::Result::eSuccess) {
                 Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create debug messenger");
-                return;
+                return Vk_To(debug_messenger_or_res.result);
             }
             m_debug_messenger = debug_messenger_or_res.value;
         }
+        return Result::eSuccess;
     }
 
-    void Device::CreateDevice(const VpFunctions &vp_functions) noexcept {
+    Result Device::CreateDevice(const VpFunctions &vp_functions) noexcept {
         for (const auto device : m_instance.enumeratePhysicalDevices().value) {
             vk::PhysicalDeviceVulkan11Properties vk11{};
             vk::PhysicalDeviceProperties2 properties{};
@@ -597,35 +608,9 @@ namespace DnmRHI::Vk {
             }
         }
 
-        if (m_physical_device == VK_NULL_HANDLE) return;
+        if (m_physical_device == VK_NULL_HANDLE) return Result::eUnknown;
 
         {
-            const vk::SampleCountFlags supported_samples = m_physical_device.getProperties().limits.framebufferColorSampleCounts;
-
-            m_vk_device_properties.sample_map[int(SampleCount::e1)] = vk::SampleCountFlagBits::e1;
-            m_vk_device_properties.sample_map[int(SampleCount::e2)] = vk::SampleCountFlagBits::e1;
-            m_vk_device_properties.sample_map[int(SampleCount::e4)] = vk::SampleCountFlagBits::e1;
-            m_vk_device_properties.sample_map[int(SampleCount::e8)] = vk::SampleCountFlagBits::e1;
-
-            if (vk::SampleCountFlagBits::e2 & supported_samples)
-                m_vk_device_properties.sample_map[int(SampleCount::e2)] = vk::SampleCountFlagBits::e2;
-            else if (vk::SampleCountFlagBits::e4 & supported_samples)
-                m_vk_device_properties.sample_map[int(SampleCount::e2)] = vk::SampleCountFlagBits::e4;
-
-            if (vk::SampleCountFlagBits::e4 & supported_samples)
-                m_vk_device_properties.sample_map[int(SampleCount::e4)] = vk::SampleCountFlagBits::e4;
-            else if (vk::SampleCountFlagBits::e8 & supported_samples)
-                m_vk_device_properties.sample_map[int(SampleCount::e4)] = vk::SampleCountFlagBits::e8;
-            else if (vk::SampleCountFlagBits::e2 & supported_samples)
-                m_vk_device_properties.sample_map[int(SampleCount::e4)] = vk::SampleCountFlagBits::e2;
-
-            if (vk::SampleCountFlagBits::e8 & supported_samples)
-                m_vk_device_properties.sample_map[int(SampleCount::e8)] = vk::SampleCountFlagBits::e8;
-            else if (vk::SampleCountFlagBits::e4 & supported_samples)
-                m_vk_device_properties.sample_map[int(SampleCount::e8)] = vk::SampleCountFlagBits::e4;
-            else if (vk::SampleCountFlagBits::e2 & supported_samples)
-                m_vk_device_properties.sample_map[int(SampleCount::e8)] = vk::SampleCountFlagBits::e2;
-
             //?
             m_vk_device_properties.pipeline_cache_uuid = m_physical_device.getProperties().pipelineCacheUUID;
         }
@@ -789,32 +774,13 @@ namespace DnmRHI::Vk {
 
             auto &properties10 = properties_chain.properties;
             m_physical_device.getProperties2(&properties_chain);
-
-            m_vk_device_properties.resource_descriptor_size = std::max(
-                {descriptor_buffer_properties.storageImageDescriptorSize,
-                    descriptor_buffer_properties.sampledImageDescriptorSize,
-                    descriptor_buffer_properties.uniformBufferDescriptorSize});
-            m_vk_device_properties.sampler_descriptor_size = descriptor_buffer_properties.samplerDescriptorSize;
-
-            const auto align = [] (u32 val, u32 align) {
-                return (val + align - 1) & ~(align - 1);
-            };
-
-            if (m_vk_device_features.descriptor_heap) {
-                m_vk_device_properties.resource_descriptor_size_for_heap
-                    = align(std::max(descriptor_heap_properties.bufferDescriptorSize, descriptor_heap_properties.imageDescriptorSize), std::max(descriptor_heap_properties.bufferDescriptorAlignment, descriptor_heap_properties.imageDescriptorAlignment));
-                m_vk_device_properties.sampler_descriptor_size_for_heap = descriptor_heap_properties.samplerDescriptorSize;
-                m_vk_device_properties.resource_heap_min_reserve = descriptor_heap_properties.minResourceHeapReservedRange;
-                m_vk_device_properties.sampler_heap_min_reserve = descriptor_heap_properties.minSamplerHeapReservedRange;
-                m_vk_device_properties.resource_heap_alignment = descriptor_heap_properties.resourceHeapAlignment;
-                m_vk_device_properties.sampler_heap_alignment = descriptor_heap_properties.samplerHeapAlignment;
-            }
         }
 
         VULKAN_HPP_DEFAULT_DISPATCHER.init(m_device);
+        return Result::eSuccess;
     }
 
-    void Device::CreateVmaAllocator() noexcept {
+    Result Device::CreateVmaAllocator() noexcept {
         VmaVulkanFunctions vulkan_functions{};
         vulkan_functions.vkGetInstanceProcAddr = vk::detail::defaultDispatchLoaderDynamic.vkGetInstanceProcAddr;
         vulkan_functions.vkGetDeviceProcAddr = vk::detail::defaultDispatchLoaderDynamic.vkGetDeviceProcAddr;
@@ -835,31 +801,36 @@ namespace DnmRHI::Vk {
             | VMA_ALLOCATOR_CREATE_KHR_MAINTENANCE5_BIT
             ;
 
-        vmaCreateAllocator(&create_info, &m_vma_allocator);
+        return Vk_To(vk::Result(vmaCreateAllocator(&create_info, &m_vma_allocator)));
     }
 
-    void Device::CreateDescriptorManager() noexcept {
+    Result Device::CreateDescriptorManager() noexcept {
         if (m_vk_device_features.descriptor_heap) {
             const auto manager_or_result = DescriptorManagerHeap::Create(*this);
-            if (!manager_or_result) {
+            if (!manager_or_result.has_value()) {
                 Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create descriptor manager");
-                return;
+                return manager_or_result.error();
             }
             m_descriptor_manager = manager_or_result.value();
         }
         else {
             const auto manager_or_result = DescriptorManagerBuffer::Create(*this);
-            if (!manager_or_result) {
+            if (!manager_or_result.has_value()) {
                 Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create descriptor manager");
-                return;
+                return manager_or_result.error();
             }
             m_descriptor_manager = manager_or_result.value();
         }
+        return Result::eSuccess;
     }
 
-    void Device::CreateSlangSession() noexcept {
+    Result Device::CreateSlangSession() noexcept {
         slang::createGlobalSession(&m_compiler_global_session);
-
+        if (!m_compiler_session) {
+            Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create slang session");
+            return Result::eUnknown;
+        }
+        
         std::vector<slang::CompilerOptionEntry> options;
 
         options.emplace_back(slang::CompilerOptionEntry {
@@ -914,6 +885,13 @@ namespace DnmRHI::Vk {
             });
         }
         if (m_vk_device_features.descriptor_heap) {
+            vk::PhysicalDeviceDescriptorHeapPropertiesEXT dst_heap_properties{};
+            {
+                vk::PhysicalDeviceProperties2 properties2{};
+                properties2.pNext = &dst_heap_properties;
+                GetPhysicalDevice().getProperties2(&properties2);
+            }
+
             options.emplace_back(slang::CompilerOptionEntry {
                 slang::CompilerOptionName::Capability,
                 { slang::CompilerOptionValueKind::Int, m_compiler_global_session->findCapability("spvDescriptorHeapEXT") }
@@ -921,12 +899,13 @@ namespace DnmRHI::Vk {
 
             options.emplace_back(slang::CompilerOptionEntry {
                 slang::CompilerOptionName::SPIRVResourceHeapStride,
-                { slang::CompilerOptionValueKind::Int, static_cast<int32_t>(m_vk_device_properties.resource_descriptor_size_for_heap) }
+                { slang::CompilerOptionValueKind::Int, static_cast<int32_t>(
+                    std::max(dst_heap_properties.imageDescriptorSize, dst_heap_properties.bufferDescriptorSize)) }
             });
 
             options.emplace_back(slang::CompilerOptionEntry {
                 slang::CompilerOptionName::SPIRVSamplerHeapStride,
-                { slang::CompilerOptionValueKind::Int, static_cast<int32_t>(m_vk_device_properties.sampler_descriptor_size_for_heap) }
+                { slang::CompilerOptionValueKind::Int, static_cast<int32_t>(dst_heap_properties.samplerDescriptorSize) }
             });
         }
         if (m_device_info.features.shader_stencil_export) {
@@ -956,6 +935,11 @@ namespace DnmRHI::Vk {
         session_desc.targets = &target_desc;
 
         m_compiler_global_session->createSession(session_desc, &m_compiler_session);
+        if (!m_compiler_session) {
+            Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create slang session");
+            return Result::eUnknown;
+        }
+        return Result::eSuccess;
     }
 
     ResultOr<DnmRHI::Buffer *> Device::ICreateBuffer(const BufferDesc &desc) noexcept {
@@ -1041,7 +1025,7 @@ namespace DnmRHI::Vk {
                 .setExtent({desc.extent.width, desc.extent.height, desc.type == DnmRHI::ImageType::e3D ? desc.extent.depth : 1u})
                 .setMipLevels(desc.mipmap_count)
                 .setArrayLayers(desc.type != DnmRHI::ImageType::e3D ? desc.extent.depth : 1)
-                .setSamples(GetSamples(desc.sample_count))
+                .setSamples(static_cast<vk::SampleCountFlagBits>(desc.sample_count))
                 .setTiling(vk::ImageTiling::eOptimal)
                 .setUsage(To_Vk(desc.flags, IsColorFormat(desc.format)))
                 .setSharingMode((queue_families_set.size() > 1) ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive)
@@ -1199,7 +1183,7 @@ namespace DnmRHI::Vk {
 
         const auto multisample_state_create_info
             = vk::PipelineMultisampleStateCreateInfo{}
-                .setRasterizationSamples(GetSamples(desc.rasterization_state.sample_count))
+                .setRasterizationSamples(static_cast<vk::SampleCountFlagBits>(desc.rasterization_state.sample_count))
                 .setSampleShadingEnable(desc.rasterization_state.sample_shading_enable)
                 ;
 

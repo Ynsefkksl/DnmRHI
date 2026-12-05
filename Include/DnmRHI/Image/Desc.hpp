@@ -14,7 +14,7 @@ namespace DnmRHI {
         Format format{Format::eUndefined};
         ImageFlags flags{};
         u8 mipmap_count = 1;
-        SampleCount sample_count = SampleCount::e1;
+        SampleCountFlagBit sample_count = SampleCountFlagBit::e1;
         
         constexpr auto &SetName(std::string_view name) noexcept { this->name = name; return *this; }
         constexpr auto &SetExtent(Extent3D extent) noexcept { this->extent = extent; return *this; }
@@ -22,6 +22,6 @@ namespace DnmRHI {
         constexpr auto &SetFormat(Format format) noexcept { this->format = format; return *this; }
         constexpr auto &SetFlags(ImageFlags flags) noexcept { this->flags = flags; return *this; }
         constexpr auto &SetMipmapCount(u8 mipmap_count) noexcept { this->mipmap_count = mipmap_count; return *this; }        
-        constexpr auto &SetSampleCount(SampleCount sample_count) noexcept { this->sample_count = sample_count; return *this; }
+        constexpr auto &SetSampleCount(SampleCountFlagBit sample_count) noexcept { this->sample_count = sample_count; return *this; }
     };
 }

@@ -342,7 +342,7 @@ namespace DnmRHI::Vk {
         m_device.GetDevice().getDescriptorEXT(
                 vk::DescriptorGetInfoEXT{}.setType(vk::DescriptorType::eSampler).setData(&sampler),
                 1, 
-                GetSamplerHostPtr() + (index * m_device.GetVulkanDeviceProperties().sampler_descriptor_size)
+                GetSamplerHostPtr() + (index * c_sampler_dst_size)
             );
         return vk::Result::eSuccess;
     }
