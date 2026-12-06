@@ -148,7 +148,7 @@ namespace DnmRHI::Vk {
         {
             const auto swapchain_or_result = GetVkDevice.GetDevice().createSwapchainKHR(create_info, GetVkDevice.GetAllocationCallbacks());
             if (!swapchain_or_result.has_value()) {
-                GetDevice().Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                GetDevice().Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to create swapchain, vk::Result: {}", vk::to_string(swapchain_or_result.result)));
                 return Vk_To(swapchain_or_result.result);
             }
@@ -160,7 +160,7 @@ namespace DnmRHI::Vk {
         {
             const auto swapchain_images_or_result = GetVkDevice.GetDevice().getSwapchainImagesKHR(m_swapchain);
             if (!swapchain_images_or_result.has_value()) {
-                GetDevice().Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                GetDevice().Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to get swapchain images, vk::Result: {}", vk::to_string(swapchain_images_or_result.result)));
                 return Vk_To(swapchain_images_or_result.result);
             }
@@ -175,7 +175,7 @@ namespace DnmRHI::Vk {
             const auto semaphore_or_result = GetVkDevice.GetDevice().createSemaphore({}, GetVkDevice.GetAllocationCallbacks());
 
             if (!semaphore_or_result.has_value()) {
-                GetDevice().Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                GetDevice().Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to create semaphore, vk::Result: {}", vk::to_string(semaphore_or_result.result)));
                 return Vk_To(semaphore_or_result.result);
             }
@@ -193,7 +193,7 @@ namespace DnmRHI::Vk {
                 .SetMipmapCount(1)
                 .SetType(ImageType::e2D)
                 .SetFormat(Utility::VkFormatToRHIImageFormat(m_format))
-                .SetSampleCount(SampleCount::e1);
+                .SetSampleCount(SampleCountFlagBit::e1);
 
             m_images.emplace_back(new Vk::Image(
                 GetVkDevice,
@@ -210,7 +210,7 @@ namespace DnmRHI::Vk {
             const auto semaphore_or_result = GetVkDevice.GetDevice().createSemaphore({}, GetVkDevice.GetAllocationCallbacks());
 
             if (!semaphore_or_result.has_value()) {
-                GetDevice().Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                GetDevice().Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to create semaphore, vk::Result: {}", vk::to_string(semaphore_or_result.result)));
                 return Vk_To(semaphore_or_result.result);
             }
@@ -251,7 +251,7 @@ namespace DnmRHI::Vk {
             const auto semaphore_or_result = device.createSemaphore({}, GetVkDevice.GetAllocationCallbacks());
 
             if (!semaphore_or_result.has_value()) {
-                GetDevice().Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                GetDevice().Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to create semaphore, vk::Result: {}", vk::to_string(semaphore_or_result.result)));
                 return Vk_To(semaphore_or_result.result);
             }
@@ -265,7 +265,7 @@ namespace DnmRHI::Vk {
                 GetVkDevice.GetQueueFamilyIndex(QueueType::eGeneral)), GetVkDevice.GetAllocationCallbacks());
                 
         if (!cmd_pool_or_result.has_value()) {
-            GetDevice().Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            GetDevice().Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create command pool, vk::Result: {}", vk::to_string(cmd_pool_or_result.result)));
             return Vk_To(cmd_pool_or_result.result);
         }
@@ -279,7 +279,7 @@ namespace DnmRHI::Vk {
                 1));
 
         if (!cmd_buffers_or_result.has_value()) {
-            GetDevice().Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            GetDevice().Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create command buffers, vk::Result: {}", vk::to_string(cmd_buffers_or_result.result)));
             return Vk_To(cmd_buffers_or_result.result);
         }

@@ -6,8 +6,8 @@
 #include <DnmRHI/Platform/Vulkan/CommandBuffer.hpp>
 #include <DnmRHI/Platform/Vulkan/Swapchain.hpp>
 #include <DnmRHI/Platform/Vulkan/ImageView.hpp>
+#include <DnmRHI/Platform/Vulkan/CreateHelper.hpp>
 #include <DnmRHI/Shader/ByteCodeHeader.hpp>
-#include <vulkan/vulkan_profiles.h>
 
 #include <slang/slang.h>
 #include <slang/slang-com-ptr.h>
@@ -25,215 +25,9 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 #define PROPERTY_MUST_BE_GTE(property, value) if (property < value) { is_suitable = false; }
 #define PROPERTY_MUST_BE_SUPPORTED(property) if (b8(property) != true) { is_suitable = false; }
 
-// TODO:
 namespace DnmRHI {
-    #define MAKE_BLOCK_CAPABILITIES(name) VpBlockProperties{c_Vp_Profile, c_Vp_Profile.specVersion, name}
-
-    static constexpr auto c_Vp_Profile =
-        VpProfileProperties{"VP_DNMRHI_VulkanRequirements", VK_API_VERSION_1_4};
-
-    static constexpr VpBlockProperties c_Vp_Profile_Capabilities[] = {
-        MAKE_BLOCK_CAPABILITIES("Baseline"),
-        MAKE_BLOCK_CAPABILITIES("DescriptorHeap"),
-        MAKE_BLOCK_CAPABILITIES("PageableDeviceLocalMemory"),
-        MAKE_BLOCK_CAPABILITIES("UnifiedImageLayouts"),
-        MAKE_BLOCK_CAPABILITIES("ShaderStencilExport"),
-        MAKE_BLOCK_CAPABILITIES("MeshAndTaskShaderDerivatives"),
-        MAKE_BLOCK_CAPABILITIES("Maintenance9"),
-        MAKE_BLOCK_CAPABILITIES("InputOutput16"),
-        MAKE_BLOCK_CAPABILITIES("SwapchainMaintenance1"),
-        MAKE_BLOCK_CAPABILITIES("RayTracingInvocationReorder"),
-        MAKE_BLOCK_CAPABILITIES("OpacityMicromap"),
-        MAKE_BLOCK_CAPABILITIES("DebugUtils"),
-    };
-
-    static const char* c_Required_Blocks[] = {
-        "Baseline"
-    };
-
-    static const char* c_Optional_Blocks[] = { "DescriptorHeap", "PageableDeviceLocalMemory", "UnifiedImageLayouts",
-        "ShaderStecilExport", "MeshAndTaskShaderDerivatives", "Maintenance9",
-        "SwapchainMaintenance1", "DebugUtils""RayTracingInvocationReorder", "OpacityMicromap" };
-
-    #undef MAKE_BLOCK_CAPABILITIES
-
-    static std::vector<std::string> BlockDeviceExts(VpFunctions vp_funcs, const VpProfileProperties& p, const char* block) {
-        uint32_t n = 0;
-        vpGetProfileDeviceExtensionProperties(vp_funcs, &p, block, &n, nullptr);
-        std::vector<VkExtensionProperties> v(n);
-        vpGetProfileDeviceExtensionProperties(vp_funcs, &p, block, &n, v.data());
-        std::vector<std::string> out;
-        for (auto& e : v) out.emplace_back(e.extensionName);
-        return out;
-    }
-
-    static vk::Device CreateDeviceManual(VpFunctions vp_funcs, vk::Instance instance, vk::PhysicalDevice physical_device, DeviceSettings device_settings,
-        VulkanSettings vk_settings, std::span<const vk::DeviceQueueCreateInfo> queue_infos, Vk::DeviceFeatures &out_features, vk::AllocationCallbacks *allocation_callbacks) {
-        vk::StructureChain<
-            vk::PhysicalDeviceFeatures2,
-            vk::PhysicalDeviceVulkan11Features,
-            vk::PhysicalDeviceVulkan12Features,
-            vk::PhysicalDeviceVulkan13Features,
-            vk::PhysicalDeviceVulkan14Features,
-            vk::PhysicalDeviceConditionalRenderingFeaturesEXT,
-            vk::PhysicalDeviceDescriptorBufferFeaturesEXT,
-            vk::PhysicalDeviceMeshShaderFeaturesEXT,
-            vk::PhysicalDeviceRayQueryFeaturesKHR,
-            vk::PhysicalDeviceFragmentShadingRateFeaturesKHR,
-            vk::PhysicalDeviceRayTracingMaintenance1FeaturesKHR,
-            vk::PhysicalDeviceAccelerationStructureFeaturesKHR,
-            vk::PhysicalDeviceRayTracingPipelineFeaturesKHR,
-            vk::PhysicalDeviceComputeShaderDerivativesFeaturesKHR,
-            vk::PhysicalDeviceDescriptorHeapFeaturesEXT,
-            vk::PhysicalDeviceShaderUntypedPointersFeaturesKHR,
-            vk::PhysicalDevicePageableDeviceLocalMemoryFeaturesEXT,
-            vk::PhysicalDeviceMemoryPriorityFeaturesEXT,
-            vk::PhysicalDeviceUnifiedImageLayoutsFeaturesKHR,
-            vk::PhysicalDeviceMaintenance9FeaturesKHR,
-            vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR,
-            vk::PhysicalDeviceRayTracingInvocationReorderFeaturesEXT,
-            vk::PhysicalDeviceOpacityMicromapFeaturesEXT,
-            vk::PhysicalDeviceMutableDescriptorTypeFeaturesEXT
-        > chain;
-        auto& f2 = chain.get<vk::PhysicalDeviceFeatures2>();
-
-        auto available = physical_device.enumerateDeviceExtensionProperties().value;
-        auto hasExt = [&](const std::string& name) {
-            return std::any_of(available.begin(), available.end(), [&](auto& a) {
-                return name == a.extensionName; });
-        };
-
-        std::vector<const char *> optional_blocks;
-
-        {
-            for (const char *b : c_Optional_Blocks) {
-                const std::string block_name(b);
-
-                if (block_name == "DescriptorHeap") {
-                    out_features.descriptor_heap = !vk_settings.no_descriptor_heap;
-                    if (vk_settings.no_descriptor_heap) continue;
-                }
-                else if (block_name == "PageableDeviceLocalMemory") {
-                    out_features.pageable_device_local_memory = !vk_settings.no_pageable_device_local_memory;
-                    if (vk_settings.no_pageable_device_local_memory) continue;
-                }
-                else if (block_name == "UnifiedImageLayouts") {
-                    out_features.unified_image_layouts = !vk_settings.no_unified_image_layouts;
-                    if (vk_settings.no_unified_image_layouts) continue;
-                }
-                else if (block_name == "Maintenance9") {
-                    out_features.maintenance9 = !vk_settings.no_maintenance9;
-                    if (vk_settings.no_maintenance9) continue;
-                }
-                else if (block_name == "InputOutput16") {
-                    out_features.input_output_16 = !vk_settings.no_input_output_16;
-                    if (vk_settings.no_input_output_16) continue;
-                }
-                else if (block_name == "SwapchainMaintenance1") {
-                    out_features.swapchain_maintenance1 = !vk_settings.no_swapchain_maintenance1;
-                    if (vk_settings.no_swapchain_maintenance1) continue;
-                }
-
-                optional_blocks.push_back(b);
-            }
-        }
-
-        std::set<std::string> ext_set;
-
-        for (const char* b : c_Required_Blocks) {
-            vpGetProfileFeatures(VpFunctions{}, &c_Vp_Profile, b, &f2);
-            for (auto& e : BlockDeviceExts(vp_funcs, c_Vp_Profile, b)) ext_set.insert(e);
-        }
-
-        for (const char* b : optional_blocks) {
-            auto exts = BlockDeviceExts(vp_funcs, c_Vp_Profile, b);
-            if (!std::all_of(exts.begin(), exts.end(), hasExt)) continue;
-            vpGetProfileFeatures(VpFunctions{}, &c_Vp_Profile, b, &f2);
-            for (auto& e : exts) ext_set.insert(e);
-        }
-
-        auto sup = physical_device.getFeatures2<vk::PhysicalDeviceFeatures2,
-                                    vk::PhysicalDeviceVulkan11Features>();
-
-        chain.get<vk::PhysicalDeviceVulkan11Features>().storageInputOutput16 =
-            !vk_settings.no_input_output_16 && sup.get<vk::PhysicalDeviceVulkan11Features>().storageInputOutput16;
-
-        std::vector<const char*> extension_names;
-        for (auto& e : ext_set) extension_names.push_back(e.c_str());
-
-        const auto device_create_info
-            = vk::DeviceCreateInfo{}
-                .setPNext(&f2)
-                .setQueueCreateInfos(queue_infos)
-                .setPEnabledExtensionNames(extension_names)
-                ;
-
-        const auto device_or_res = physical_device.createDevice(device_create_info, allocation_callbacks);
-        return device_or_res.has_value() ? device_or_res.value : VK_NULL_HANDLE;
-    }
-
     [[nodiscard]] ResultOr<Device *> CreateVulkanDevice(const DeviceInfo &device_info, DeviceSettings device_settings, const VulkanSettings &vk_settings) noexcept {
-        return new Vk::Device(device_info, device_settings, vk_settings);
-    }
-
-    [[nodiscard]] static std::vector<VpBlockProperties> GetSupportedBlocks(std::span<const VpBlockProperties> prop, bool is_supported) {
-        if (is_supported)
-            return std::vector(prop.begin(), prop.end());
-
-        std::vector<VpBlockProperties> out;
-
-        for (const auto &block_props : c_Vp_Profile_Capabilities) {
-            b8 is_unsupported{false};
-            for (const auto &unsupported_block : prop)
-                if (std::string(block_props.blockName) == unsupported_block.blockName)
-                    is_unsupported = true;
-
-            if (!is_unsupported)
-                out.emplace_back(block_props);
-        }
-
-        return out;
-    }
-
-    [[nodiscard]] static VpFunctions CreateVpFunctions(vk::detail::DynamicLoader &dyn_loader) {
-        VpFunctionsCreateInfo create_info{};
-        create_info.GetInstanceProcAddr                     = dyn_loader.getProcAddress<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
-        create_info.EnumerateInstanceVersion                = dyn_loader.getProcAddress<PFN_vkEnumerateInstanceVersion>("vkEnumerateInstanceVersion");
-        create_info.EnumerateInstanceExtensionProperties    = dyn_loader.getProcAddress<PFN_vkEnumerateInstanceExtensionProperties>("vkEnumerateInstanceExtensionProperties");
-        create_info.EnumerateDeviceExtensionProperties      = dyn_loader.getProcAddress<PFN_vkEnumerateDeviceExtensionProperties>("vkEnumerateDeviceExtensionProperties");
-        create_info.CreateInstance                          = dyn_loader.getProcAddress<PFN_vkCreateInstance>("vkCreateInstance");
-        create_info.CreateDevice                            = dyn_loader.getProcAddress<PFN_vkCreateDevice>("vkCreateDevice");
-        create_info.GetPhysicalDeviceFeatures2              = dyn_loader.getProcAddress<PFN_vkGetPhysicalDeviceFeatures2>("vkGetPhysicalDeviceFeatures2");
-        create_info.GetPhysicalDeviceProperties2            = dyn_loader.getProcAddress<PFN_vkGetPhysicalDeviceProperties2>("vkGetPhysicalDeviceProperties2");
-        create_info.GetPhysicalDeviceFormatProperties2      = dyn_loader.getProcAddress<PFN_vkGetPhysicalDeviceFormatProperties2>("vkGetPhysicalDeviceFormatProperties2");
-        create_info.GetPhysicalDeviceQueueFamilyProperties2 = dyn_loader.getProcAddress<PFN_vkGetPhysicalDeviceQueueFamilyProperties2>("vkGetPhysicalDeviceQueueFamilyProperties2");
-
-        VpFunctions functions = VK_NULL_HANDLE;
-        auto result = vpCreateFunctions(&create_info, nullptr, &functions);
-        if (result != VK_SUCCESS) return {};
-
-        return functions;
-    }
-
-    [[nodiscard]] static std::vector<const char *> GetSurfaceExtensions(std::span<const vk::ExtensionProperties> instance_extensions) {
-        std::vector<const char *> out;
-
-        for (const auto &extension : instance_extensions) {
-            const auto extension_name = std::string(extension.extensionName);
-
-            if (extension_name == "VK_EXT_headless_surface")
-                out.emplace_back("VK_EXT_headless_surface");
-            else if (extension_name == "VK_KHR_win32_surface")
-                out.emplace_back("VK_KHR_win32_surface");
-            else if (extension_name == "VK_KHR_wayland_surface")
-                out.emplace_back("VK_KHR_wayland_surface");
-            else if (extension_name == "VK_KHR_xcb_surface")
-                out.emplace_back("VK_KHR_xcb_surface");
-            else if (extension_name == "VK_KHR_xlib_surface")
-                out.emplace_back("VK_KHR_xlib_surface");
-        }
-
-        return out;
+        return new (std::nothrow) Vk::Device(device_info, device_settings, vk_settings);
     }
 
     struct QueryDispatcher {
@@ -243,15 +37,27 @@ namespace DnmRHI {
         #define SET_VK_FUNC(name) name = dyn_loader.getProcAddress<PFN_##name>(#name)
 
         QueryDispatcher(vk::detail::DynamicLoader &dyn_loader) {
+            SET_VK_FUNC(vkEnumerateInstanceVersion);
             SET_VK_FUNC(vkEnumerateInstanceExtensionProperties);
             SET_VK_FUNC(vkEnumeratePhysicalDevices);
+            SET_VK_FUNC(vkCreateInstance);
+            SET_VK_FUNC(vkEnumerateDeviceExtensionProperties);
             SET_VK_FUNC(vkGetPhysicalDeviceMemoryProperties);
+            SET_VK_FUNC(vkGetPhysicalDeviceFeatures);
+            SET_VK_FUNC(vkGetPhysicalDeviceProperties);
+            SET_VK_FUNC(vkGetPhysicalDeviceFeatures2);
             SET_VK_FUNC(vkGetPhysicalDeviceProperties2);
             SET_VK_FUNC(vkDestroyInstance);
         }
+        DEFINE_VK_FUNC(vkEnumerateInstanceVersion);
         DEFINE_VK_FUNC(vkEnumerateInstanceExtensionProperties);
         DEFINE_VK_FUNC(vkEnumeratePhysicalDevices);
+        DEFINE_VK_FUNC(vkCreateInstance);
+        DEFINE_VK_FUNC(vkEnumerateDeviceExtensionProperties);
         DEFINE_VK_FUNC(vkGetPhysicalDeviceMemoryProperties);
+        DEFINE_VK_FUNC(vkGetPhysicalDeviceFeatures);
+        DEFINE_VK_FUNC(vkGetPhysicalDeviceProperties);
+        DEFINE_VK_FUNC(vkGetPhysicalDeviceFeatures2);
         DEFINE_VK_FUNC(vkGetPhysicalDeviceProperties2);
         DEFINE_VK_FUNC(vkDestroyInstance);
 
@@ -259,104 +65,15 @@ namespace DnmRHI {
         #undef SET_VK_FUNC
     };
 
-    [[nodiscard]] static DeviceInfo GetDeviceInfo(vk::PhysicalDevice device, std::span<const VpBlockProperties> block_properties, QueryDispatcher &query_dispatcher) {
-        DeviceInfo device_info_out{};
-
-        {
-            vk::PhysicalDeviceVulkan13Properties vk13{};
-            vk::PhysicalDeviceVulkan12Properties vk12{};
-            vk12.pNext = &vk13;
-            vk::PhysicalDeviceVulkan11Properties vk11{};
-            vk11.pNext = &vk12;
-            vk::PhysicalDeviceProperties2 properties{};
-            properties.pNext = &vk11;
-            device.getProperties2(&properties, query_dispatcher);
-
-            switch (properties.properties.deviceType) {
-                case vk::PhysicalDeviceType::eOther: device_info_out.features.device_type = DeviceType::eUnknown; break;
-                case vk::PhysicalDeviceType::eIntegratedGpu: device_info_out.features.device_type = DeviceType::eIntegred; break;
-                case vk::PhysicalDeviceType::eDiscreteGpu: device_info_out.features.device_type = DeviceType::eDiscrete; break;
-                case vk::PhysicalDeviceType::eVirtualGpu: device_info_out.features.device_type = DeviceType::eVirtual; break;
-                case vk::PhysicalDeviceType::eCpu: device_info_out.features.device_type = DeviceType::eCpu; break;
-            }
-
-            if (device_info_out.features.device_type == DeviceType::eDiscrete) {
-                const auto memory_properties = device.getMemoryProperties(query_dispatcher);
-                for (const auto mem_type : memory_properties.memoryTypes)
-                    if (mem_type.propertyFlags & vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible)
-                        device_info_out.features.has_rebar |= (memory_properties.memoryHeaps[mem_type.heapIndex].size > 1 << 30); // 1GB
-            }
-
-            device_info_out.device_uuid = vk11.deviceUUID;
-            device_info_out.driver_uuid = vk11.driverUUID;
-            device_info_out.properties.name = properties.properties.deviceName.data();
-
-            switch (properties.properties.vendorID) {
-                case 0x10DE: device_info_out.properties.vendor = GpuVendor::eNvidia; break;
-                case 0x1002: device_info_out.properties.vendor = GpuVendor::eAmd; break;
-                case 0x8086: device_info_out.properties.vendor = GpuVendor::eIntel; break;
-                case 0x5143: device_info_out.properties.vendor = GpuVendor::eQualcomm; break;
-                default: device_info_out.properties.vendor = GpuVendor::eUnknown; break;
-            }
-
-            device_info_out.properties.subgroup_size = vk11.subgroupSize;
-            device_info_out.properties.min_subgroup_size = vk13.minSubgroupSize;
-            device_info_out.properties.max_subgroup_size = vk13.maxSubgroupSize;
-        }
-
-        {
-            std::set<std::string> blocks;
-            for (const auto &prop : block_properties)
-                blocks.emplace(std::string(prop.blockName));
-
-            device_info_out.features.mesh_and_task_shader_derivatives
-                = blocks.contains("MeshAndTaskShaderDerivatives");
-
-            device_info_out.features.shader_stencil_export
-                = blocks.contains("ShaderStecilExport");
-
-            device_info_out.features.ray_tracing_invocation_reorder
-                = blocks.contains("RayTracingInvocationReorder");
-
-            device_info_out.features.opacity_micromap
-                = blocks.contains("OpacityMicromap");
-        }
-
-        {
-            const vk::SampleCountFlags supported_samples = device.getProperties().limits.framebufferColorSampleCounts;
-
-            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e1) != vk::SampleCountFlagBits::e1) ? SampleCountFlagBit::e1 : SampleCountFlagBit{0};
-            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e2) != vk::SampleCountFlagBits::e2) ? SampleCountFlagBit::e2 : SampleCountFlagBit{0};
-            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e4) != vk::SampleCountFlagBits::e4) ? SampleCountFlagBit::e4 : SampleCountFlagBit{0};
-            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e8) != vk::SampleCountFlagBits::e8) ? SampleCountFlagBit::e8 : SampleCountFlagBit{0};
-            device_info_out.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e16) != vk::SampleCountFlagBits::e16) ? SampleCountFlagBit::e16 : SampleCountFlagBit{0};
-        }
-
-        return device_info_out;
-    }
-
     std::vector<DeviceInfo> QuerySupportedVulkanDevices() noexcept {
         vk::detail::DynamicLoader dyn_loader;
         QueryDispatcher query_dispatcher(dyn_loader);
 
-        const auto vp_functions = CreateVpFunctions(dyn_loader);
+        const auto instance_version = vk::enumerateInstanceVersion(query_dispatcher);
+        if (!instance_version.has_value()) return {};
+        if (instance_version.value < VK_API_VERSION_1_4) return {};
 
-        VkBool32 supported{};
-
-        u32 block_count{};
-        vpGetInstanceProfileVariantsSupport(vp_functions, nullptr, &c_Vp_Profile, &supported, &block_count, nullptr);
-        std::vector<VpBlockProperties> block_properties(block_count);
-        vpGetInstanceProfileVariantsSupport(vp_functions, nullptr, &c_Vp_Profile, &supported, &block_count, block_properties.data());
-
-        const auto supported_blocks = GetSupportedBlocks(block_properties, supported);
-        // if instance has no surface ext return null
-        {
-            const auto extensions = vk::enumerateInstanceExtensionProperties(nullptr, query_dispatcher).value;
-
-            auto surface_exts = GetSurfaceExtensions(extensions);
-
-            if (surface_exts.empty()) return {};
-        }
+        const auto extensions = vk::enumerateInstanceExtensionProperties(nullptr, query_dispatcher);
 
         const auto app_info
             = vk::ApplicationInfo{}
@@ -371,37 +88,298 @@ namespace DnmRHI {
             = vk::InstanceCreateInfo{}
                 .setPApplicationInfo(&app_info);
 
-        VpInstanceCreateInfo vp_instance_create_info{};
-        vp_instance_create_info.pCreateInfo = reinterpret_cast<const VkInstanceCreateInfo *>(&instance_create_info);
-        vp_instance_create_info.enabledProfileBlockCount = supported_blocks.size();
-        vp_instance_create_info.pEnabledProfileBlocks = supported_blocks.data();
-
-        vk::Instance instance;
-        auto result = vpCreateInstance(vp_functions, &vp_instance_create_info, nullptr, reinterpret_cast<VkInstance *>(&instance));
-        if (result != VK_SUCCESS) return {};
+        const auto instance_or_result = vk::createInstance(instance_create_info, nullptr, query_dispatcher);
+        if (!instance_or_result.has_value()) return {};
+        const auto instance = instance_or_result.value;
 
         std::vector<DeviceInfo> device_infos;
         const auto devices = instance.enumeratePhysicalDevices(query_dispatcher).value;
 
         for (const auto device : devices) {
-            u32 device_block_count{};
-            vpGetPhysicalDeviceProfileVariantsSupport(vp_functions, instance, device, &c_Vp_Profile, &supported, &device_block_count, nullptr);
-            std::vector<VpBlockProperties> device_block_properties(device_block_count);
-            vpGetPhysicalDeviceProfileVariantsSupport(vp_functions, instance, device, &c_Vp_Profile, &supported, &device_block_count, device_block_properties.data());
-
-            const auto supported_device_blocks = GetSupportedBlocks(device_block_properties, supported);
-
+            
             {
-                b8 is_supported{false};
-                for (const auto &block : device_block_properties)
-                    if (std::string(block.blockName) == "Baseline") is_supported = true;
+                const auto device_extensions = device.enumerateDeviceExtensionProperties(nullptr, query_dispatcher).value;
 
-                if (is_supported) continue;
+                const auto check_ext_support = [&device_extensions](const char *extension) {
+                    return std::ranges::any_of(device_extensions, [extension](const vk::ExtensionProperties &ext) {
+                        return std::strcmp(extension, ext.extensionName) == 0;
+                    });
+                };
+    
+                if (!check_ext_support("VK_EXT_conditional_rendering")) continue;
+                if (!check_ext_support("VK_KHR_swapchain")) continue;
+                if (!check_ext_support("VK_EXT_memory_budget")) continue;
+                if (!check_ext_support("VK_EXT_calibrated_timestamps")) continue;
+                if (!check_ext_support("VK_EXT_conservative_rasterization")) continue;
+                if (!check_ext_support("VK_EXT_descriptor_buffer")) continue;
+                if (!check_ext_support("VK_KHR_compute_shader_derivatives")) continue;
+                if (!check_ext_support("VK_EXT_mesh_shader")) continue;
+                if (!check_ext_support("VK_KHR_ray_query")) continue;
+                if (!check_ext_support("VK_KHR_fragment_shading_rate")) continue;
+                if (!check_ext_support("VK_KHR_ray_tracing_maintenance1")) continue;
+                if (!check_ext_support("VK_KHR_ray_tracing_pipeline")) continue;
+                if (!check_ext_support("VK_KHR_acceleration_structure")) continue;
+                if (!check_ext_support("VK_KHR_deferred_host_operations")) continue;
+                if (!check_ext_support("VK_EXT_mutable_descriptor_type")) continue;
             }
 
-            device_infos.emplace_back(
-                GetDeviceInfo(device, supported_device_blocks, query_dispatcher)
-            );
+            {
+                void *p_next{};
+    
+                vk::PhysicalDeviceMutableDescriptorTypeFeaturesEXT mutable_descriptor_type_features{};
+                ADD_P_NEXT(mutable_descriptor_type_features);
+                vk::PhysicalDeviceComputeShaderDerivativesFeaturesKHR compute_shader_derivatives_features{};
+                ADD_P_NEXT(compute_shader_derivatives_features);
+                vk::PhysicalDeviceRayTracingPipelineFeaturesKHR ray_tracing_pipeline_features{};
+                ADD_P_NEXT(ray_tracing_pipeline_features);
+                vk::PhysicalDeviceAccelerationStructureFeaturesKHR acceleration_structure_features{};
+                ADD_P_NEXT(acceleration_structure_features);
+                vk::PhysicalDeviceRayTracingMaintenance1FeaturesKHR ray_tracing_maintenance1_features{};
+                ADD_P_NEXT(ray_tracing_maintenance1_features);
+                vk::PhysicalDeviceFragmentShadingRateFeaturesKHR fragment_shading_rate_features{};
+                ADD_P_NEXT(fragment_shading_rate_features);
+                vk::PhysicalDeviceRayQueryFeaturesKHR ray_query_features{};
+                ADD_P_NEXT(ray_query_features);
+                vk::PhysicalDeviceMeshShaderFeaturesEXT mesh_shader_features{};
+                ADD_P_NEXT(mesh_shader_features);
+                vk::PhysicalDeviceDescriptorBufferFeaturesEXT descriptor_buffer_features{};
+                ADD_P_NEXT(descriptor_buffer_features);
+                vk::PhysicalDeviceConditionalRenderingFeaturesEXT conditional_rendering_features{};
+                ADD_P_NEXT(conditional_rendering_features);
+                vk::PhysicalDeviceVulkan14Features vk14{};
+                ADD_P_NEXT(vk14);
+                vk::PhysicalDeviceVulkan13Features vk13{};
+                ADD_P_NEXT(vk13);
+                vk::PhysicalDeviceVulkan12Features vk12{};
+                ADD_P_NEXT(vk12);
+                vk::PhysicalDeviceVulkan11Features vk11{};
+                ADD_P_NEXT(vk11);
+                vk::PhysicalDeviceFeatures2 features2{};
+                ADD_P_NEXT(features2);
+    
+                device.getFeatures2(&features2, query_dispatcher);
+    
+                const auto &features = features2.features;
+    
+                if (!mutable_descriptor_type_features.mutableDescriptorType) continue;
+    
+                if (!compute_shader_derivatives_features.computeDerivativeGroupLinear) continue;
+                if (!compute_shader_derivatives_features.computeDerivativeGroupQuads) continue;
+    
+                if (!ray_tracing_pipeline_features.rayTracingPipeline) continue;
+                if (!ray_tracing_pipeline_features.rayTracingPipelineTraceRaysIndirect) continue;
+    
+                if (!acceleration_structure_features.accelerationStructure) continue;
+                if (!acceleration_structure_features.descriptorBindingAccelerationStructureUpdateAfterBind) continue;
+    
+                if (!ray_tracing_maintenance1_features.rayTracingMaintenance1) continue;
+                if (!ray_tracing_maintenance1_features.rayTracingPipelineTraceRaysIndirect2) continue;
+    
+                if (!fragment_shading_rate_features.attachmentFragmentShadingRate) continue;
+                if (!fragment_shading_rate_features.pipelineFragmentShadingRate) continue;
+                if (!fragment_shading_rate_features.primitiveFragmentShadingRate) continue;
+    
+                if (!ray_query_features.rayQuery) continue;
+    
+                if (!mesh_shader_features.meshShader) continue;
+                if (!mesh_shader_features.taskShader) continue;
+                if (!mesh_shader_features.primitiveFragmentShadingRateMeshShader) continue;
+    
+                if (!descriptor_buffer_features.descriptorBuffer) continue;
+    
+                if (!conditional_rendering_features.conditionalRendering) continue;
+    
+                if (!vk14.maintenance5) continue;
+    
+                if (!vk13.computeFullSubgroups) continue;
+                if (!vk13.dynamicRendering) continue;
+                if (!vk13.inlineUniformBlock) continue;
+                if (!vk13.maintenance4) continue;
+                if (!vk13.pipelineCreationCacheControl) continue;
+                if (!vk13.privateData) continue;
+                if (!vk13.robustImageAccess) continue;
+                if (!vk13.shaderDemoteToHelperInvocation) continue;
+                if (!vk13.shaderIntegerDotProduct) continue;
+                if (!vk13.shaderTerminateInvocation) continue;
+                if (!vk13.shaderZeroInitializeWorkgroupMemory) continue;
+                if (!vk13.subgroupSizeControl) continue;
+                if (!vk13.synchronization2) continue;
+    
+                if (!vk12.bufferDeviceAddress) continue;
+                if (!vk12.descriptorBindingPartiallyBound) continue;
+                if (!vk12.descriptorBindingSampledImageUpdateAfterBind) continue;
+                if (!vk12.descriptorBindingUniformBufferUpdateAfterBind) continue;
+                if (!vk12.descriptorBindingStorageImageUpdateAfterBind) continue;
+                if (!vk12.descriptorBindingUpdateUnusedWhilePending) continue;
+                if (!vk12.descriptorBindingVariableDescriptorCount) continue;
+                if (!vk12.descriptorIndexing) continue;
+                if (!vk12.drawIndirectCount) continue;
+                if (!vk12.hostQueryReset) continue;
+                if (!vk12.imagelessFramebuffer) continue;
+                if (!vk12.runtimeDescriptorArray) continue;
+                if (!vk12.scalarBlockLayout) continue;
+                if (!vk12.samplerFilterMinmax) continue;
+                if (!vk12.samplerMirrorClampToEdge) continue;
+                if (!vk12.separateDepthStencilLayouts) continue;
+                if (!vk12.shaderInt8) continue;
+                if (!vk12.shaderFloat16) continue;
+                if (!vk12.shaderOutputLayer) continue;
+                if (!vk12.shaderOutputViewportIndex) continue;
+                if (!vk12.shaderSampledImageArrayNonUniformIndexing) continue;
+                if (!vk12.shaderStorageBufferArrayNonUniformIndexing) continue;
+                if (!vk12.shaderStorageImageArrayNonUniformIndexing) continue;
+                if (!vk12.shaderUniformBufferArrayNonUniformIndexing) continue;
+                if (!vk12.shaderSubgroupExtendedTypes) continue;
+                if (!vk12.storageBuffer8BitAccess) continue;
+                if (!vk12.subgroupBroadcastDynamicId) continue;
+                if (!vk12.timelineSemaphore) continue;
+                if (!vk12.uniformBufferStandardLayout) continue;
+                if (!vk12.vulkanMemoryModel) continue;
+                if (!vk12.vulkanMemoryModelDeviceScope) continue;
+    
+                if (!vk11.multiview) continue;
+                if (!vk11.shaderDrawParameters) continue;
+                if (!vk11.variablePointers) continue;
+                if (!vk11.variablePointersStorageBuffer) continue;
+                if (!vk11.storageBuffer16BitAccess) continue;
+    
+                if (!features.vertexPipelineStoresAndAtomics) continue;
+                if (!features.fragmentStoresAndAtomics) continue;
+                if (!features.multiDrawIndirect) continue;
+                if (!features.imageCubeArray) continue;
+                if (!features.depthClamp) continue;
+                if (!features.depthBiasClamp) continue;
+                if (!features.shaderCullDistance) continue;
+                if (!features.shaderClipDistance) continue;
+                if (!features.independentBlend) continue;
+                if (!features.inheritedQueries) continue;
+                if (!features.samplerAnisotropy) continue;
+                if (!features.sampleRateShading) continue;
+                if (!features.textureCompressionBC) continue;
+                if (!features.shaderInt16) continue;
+                if (!features.shaderSampledImageArrayDynamicIndexing) continue;
+                if (!features.shaderStorageImageArrayDynamicIndexing) continue;
+                if (!features.shaderUniformBufferArrayDynamicIndexing) continue;
+                if (!features.drawIndirectFirstInstance) continue;
+                if (!features.shaderStorageImageWriteWithoutFormat) continue;
+                if (!features.multiViewport) continue;
+                if (!features.pipelineStatisticsQuery) continue;
+                if (!features.fullDrawIndexUint32) continue;
+                if (!features.shaderInt64) continue;
+            }
+
+            {
+                const auto vk12 = Vk::Utility::GetVulkanPhysicalDeviceProperties<vk::PhysicalDeviceVulkan12Properties>(device, query_dispatcher);
+                const auto vk11 = Vk::Utility::GetVulkanPhysicalDeviceProperties<vk::PhysicalDeviceVulkan11Properties>(device, query_dispatcher);
+
+                constexpr auto required_operations
+                    = vk::SubgroupFeatureFlagBits::eBasic
+                    | vk::SubgroupFeatureFlagBits::eVote
+                    | vk::SubgroupFeatureFlagBits::eArithmetic
+                    | vk::SubgroupFeatureFlagBits::eBallot
+                    | vk::SubgroupFeatureFlagBits::eShuffle
+                    | vk::SubgroupFeatureFlagBits::eShuffleRelative
+                    | vk::SubgroupFeatureFlagBits::eClustered
+                    | vk::SubgroupFeatureFlagBits::eQuad
+                    ;
+
+                constexpr auto required_stages
+                    = vk::ShaderStageFlagBits::eGeometry
+                    | vk::ShaderStageFlagBits::eFragment
+                    ;
+
+                if ((vk11.subgroupSupportedOperations & required_operations) != required_operations) continue;
+                if ((vk11.subgroupSupportedStages & required_stages) != required_stages) continue;
+
+                if (vk12.maxPerStageDescriptorUpdateAfterBindStorageImages < 400'000) continue;
+                if (vk12.maxPerStageDescriptorUpdateAfterBindSampledImages < 400'000) continue;
+                if (vk12.maxPerStageDescriptorUpdateAfterBindSamplers < 2'000) continue;
+                if (vk12.maxPerStageDescriptorUpdateAfterBindUniformBuffers < 400'000) continue;
+            }
+
+            // collect device info
+            {
+                const auto vk13 = Vk::Utility::GetVulkanPhysicalDeviceProperties<vk::PhysicalDeviceVulkan13Properties>(device, query_dispatcher);
+                const auto vk12 = Vk::Utility::GetVulkanPhysicalDeviceProperties<vk::PhysicalDeviceVulkan12Properties>(device, query_dispatcher);
+                const auto vk11 = Vk::Utility::GetVulkanPhysicalDeviceProperties<vk::PhysicalDeviceVulkan11Properties>(device, query_dispatcher);
+                const auto properties = Vk::Utility::GetVulkanPhysicalDeviceProperties<vk::PhysicalDeviceProperties>(device, query_dispatcher);
+
+                DeviceInfo device_info{};
+                device_info.api = GraphicsApi::eVulkan;
+
+                // DeviceProperties
+                {
+                    device_info.device_uuid = vk11.deviceUUID;
+                    device_info.driver_uuid = vk11.driverUUID;
+                    device_info.properties.name = properties.deviceName.data();
+    
+                    switch (properties.vendorID) {
+                        case 0x10DE: device_info.properties.vendor = GpuVendor::eNvidia; break;
+                        case 0x1002: device_info.properties.vendor = GpuVendor::eAmd; break;
+                        case 0x8086: device_info.properties.vendor = GpuVendor::eIntel; break;
+                        case 0x5143: device_info.properties.vendor = GpuVendor::eQualcomm; break;
+                        default: device_info.properties.vendor = GpuVendor::eUnknown; break;
+                    }
+    
+                    device_info.properties.subgroup_size = vk11.subgroupSize;
+                    device_info.properties.min_subgroup_size = vk13.minSubgroupSize;
+                    device_info.properties.max_subgroup_size = vk13.maxSubgroupSize;
+    
+                    const vk::SampleCountFlags supported_samples = properties.limits.framebufferColorSampleCounts;
+    
+                    device_info.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e1) != vk::SampleCountFlagBits::e1) ? SampleCountFlagBit::e1 : SampleCountFlagBit{0};
+                    device_info.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e2) != vk::SampleCountFlagBits::e2) ? SampleCountFlagBit::e2 : SampleCountFlagBit{0};
+                    device_info.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e4) != vk::SampleCountFlagBits::e4) ? SampleCountFlagBit::e4 : SampleCountFlagBit{0};
+                    device_info.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e8) != vk::SampleCountFlagBits::e8) ? SampleCountFlagBit::e8 : SampleCountFlagBit{0};
+                    device_info.properties.sample_counts |= ((supported_samples & vk::SampleCountFlagBits::e16) != vk::SampleCountFlagBits::e16) ? SampleCountFlagBit::e16 : SampleCountFlagBit{0};
+                }
+
+                // DeviceFeatures
+                {
+                    switch (properties.deviceType) {
+                        case vk::PhysicalDeviceType::eOther: device_info.features.device_type = DeviceType::eUnknown; break;
+                        case vk::PhysicalDeviceType::eIntegratedGpu: device_info.features.device_type = DeviceType::eIntegred; break;
+                        case vk::PhysicalDeviceType::eDiscreteGpu: device_info.features.device_type = DeviceType::eDiscrete; break;
+                        case vk::PhysicalDeviceType::eVirtualGpu: device_info.features.device_type = DeviceType::eVirtual; break;
+                        case vk::PhysicalDeviceType::eCpu: device_info.features.device_type = DeviceType::eCpu; break;
+                    }
+
+                    if (device_info.features.device_type == DeviceType::eDiscrete) {
+                        const auto memory_properties = device.getMemoryProperties(query_dispatcher);
+                        for (const auto mem_type : memory_properties.memoryTypes)
+                            if (mem_type.propertyFlags & vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible)
+                                device_info.features.has_rebar |= (memory_properties.memoryHeaps[mem_type.heapIndex].size > 1 << 30); // 1GB
+                    }
+
+                    const auto extensions = device.enumerateDeviceExtensionProperties(nullptr, query_dispatcher).value;
+                    const auto check_ext_support = [&extensions](const char *extension) {
+                        return std::ranges::any_of(extensions, [extension](const vk::ExtensionProperties &ext) {
+                            return std::strcmp(extension, ext.extensionName) == 0;
+                        });
+                    };
+
+                    device_info.features.mesh_and_task_shader_derivatives 
+                        = Vk::Utility::GetVulkanPhysicalDeviceProperties<vk::PhysicalDeviceComputeShaderDerivativesPropertiesKHR>(device, query_dispatcher)
+                            .meshAndTaskShaderDerivatives;
+                    
+                    device_info.features.shader_stencil_export
+                        = check_ext_support("VK_EXT_shader_stencil_export");
+
+                    device_info.features.ray_tracing_invocation_reorder
+                        = check_ext_support("VK_KHR_ray_tracing_invocation_reorder")
+                        && Vk::Utility::GetVulkanPhysicalDeviceFeatures<vk::PhysicalDeviceRayTracingInvocationReorderFeaturesEXT>(device, query_dispatcher)
+                            .rayTracingInvocationReorder
+                        ;
+
+                    device_info.features.opacity_micromap
+                        = check_ext_support("VK_EXT_opacity_micromap")
+                        && Vk::Utility::GetVulkanPhysicalDeviceFeatures<vk::PhysicalDeviceOpacityMicromapFeaturesEXT>(device, query_dispatcher)
+                            .micromap
+                        ;
+                }
+
+                device_infos.push_back(device_info);
+            }
         }
 
         instance.destroy(nullptr, query_dispatcher);
@@ -414,9 +392,9 @@ namespace DnmRHI::Vk {
                                 vk::DebugUtilsMessageTypeFlagsEXT message_types,
                                 const vk::DebugUtilsMessengerCallbackDataEXT *callback_data,
                                 void *user_data) {
-        // constexpr auto unnecessary_messages = std::array{306759332, 2132353751, 2132353751, -2030147807, 601872502, 615892639, 1734198062};
-        // for (const i32 i : unnecessary_messages)
-        //     if (callback_data->messageIdNumber == i) return vk::False;
+        constexpr auto unnecessary_messages = std::array{306759332, 2132353751, 2132353751, -2030147807, 601872502, 615892639, 1734198062};
+        for (const i32 i : unnecessary_messages)
+            if (callback_data->messageIdNumber == i) return vk::False;
 
         if (user_data) {
             MessageSeverity severity{};
@@ -429,7 +407,7 @@ namespace DnmRHI::Vk {
                 severity = MessageSeverity::eInfo;
 
             const auto &callback = *reinterpret_cast<DebugCallbackFn *>(user_data);
-            callback(severity, MessageCatagory::eGraphicsBackend, static_cast<MessageID>(callback_data->messageIdNumber), callback_data->pMessage);
+            callback(severity, MessageCategory::eGraphicsBackend, static_cast<MessageID>(callback_data->messageIdNumber), callback_data->pMessage);
         }
         return vk::False;
     }
@@ -459,71 +437,87 @@ namespace DnmRHI::Vk {
 
     Result Device::IInit() noexcept {
         VULKAN_HPP_DEFAULT_DISPATCHER.init(m_dl.getProcAddress<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr"));
-        const auto vp_functions = CreateVpFunctions(m_dl);
 
-        CreateInstance(vp_functions);
-        CreateDevice(vp_functions);
-        CreateVmaAllocator();
-        CreateDescriptorManager();
-        CreateSlangSession();
+        Result result;
+        result = CreateInstance();
+        if (result != Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID(0), "Failed to create vulkan instance");
+            return result;
+        }
+        result = CreateDevice();
+        if (result != Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID(0), "Failed to create vulkan device");
+            return result;
+        }
+        result = CreateVmaAllocator();
+        if (result != Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID(0), "Failed to create vma allocator");
+            return result;
+        }
+        result = CreateDescriptorManager();
+        if (result != Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID(0), "Failed to create descriptor manager");
+            return result;
+        }
+        result = CreateSlangSession();
+        if (result != Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID(0), "Failed to create slang session");
+            return result;
+        }
 
         return Result::eSuccess;
     }
 
     Result Device::IWaitIdle() noexcept {
-        if (GetDevice().waitIdle() != vk::Result::eSuccess)
-            return Result::eUnknown;
+        const auto result = GetDevice().waitIdle();
+        if (result != vk::Result::eSuccess)
+            return Vk_To(result);
         return Result::eSuccess;
     }
 
-    Result Device::CreateInstance(const VpFunctions &vp_functions) noexcept {
-        std::vector<const char *> extensions;
+    Result Device::CreateInstance() noexcept {
+        std::vector<const char *> extensions{
+            VK_KHR_SURFACE_EXTENSION_NAME,
+            "VK_KHR_get_surface_capabilities2"
+        };
         std::vector<const char *> layers;
 
-        VkBool32 supported{};
-
-        u32 block_count{};
-        vpGetInstanceProfileVariantsSupport(vp_functions, nullptr, &c_Vp_Profile, &supported, &block_count, nullptr);
-        std::vector<VpBlockProperties> block_properties(block_count);
-        vpGetInstanceProfileVariantsSupport(vp_functions, nullptr, &c_Vp_Profile, &supported, &block_count, block_properties.data());
-        auto supported_blocks = GetSupportedBlocks(block_properties, supported);
-
-        extensions.insert_range(extensions.end(), GetSurfaceExtensions(vk::enumerateInstanceExtensionProperties(nullptr).value));
-
-        for (const auto *ext : extensions) {
-            const std::string name(ext);
-
-            if (name == "VK_EXT_headless_surface")
-                m_vk_device_features.headless_surface = true;
-            else if (name == "VK_KHR_win32_surface")
-                m_vk_device_features.win32_surface = true;
-            else if (name == "VK_KHR_wayland_surface")
-                m_vk_device_features.wayland_surface = true;
-            else if (name == "VK_KHR_xcb_surface")
-                m_vk_device_features.xcb_surface = true;
-            else if (name == "VK_KHR_xlib_surface")
-                m_vk_device_features.xlib_surface = true;
+        if (m_settings.api_validation_layer) {
+            extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+            layers.push_back("VK_LAYER_KHRONOS_validation");
         }
 
-        const auto debug_utils_it = std::ranges::find_if(supported_blocks,
-                [] (const auto &block) {
-                    return std::string(block.blockName) == "DebugUtils";
-                });
-
-        if (GetSettings().api_validation_layer) {
-            if (debug_utils_it == supported_blocks.end()) return Result::eUnknown;
-
-            b8 validation_layer_supported;
-            for (const auto &prop : vk::enumerateInstanceLayerProperties().value)
-                if (std::string(prop.layerName) == "VK_LAYER_KHRONOS_validation") validation_layer_supported = true;
-
-            if (!validation_layer_supported) return Result::eUnknown;
-
-            layers.emplace_back("VK_LAYER_KHRONOS_validation");
+        {
+            const auto optional_extensions = std::array{
+                "VK_EXT_headless_surface",
+                "VK_KHR_win32_surface",
+                "VK_KHR_wayland_surface",
+                "VK_KHR_xcb_surface",
+                "VK_KHR_xlib_surface",
+                "VK_KHR_surface_maintenance1",
+            };
+            const auto available_extensions = vk::enumerateInstanceExtensionProperties().value;
+            for (const auto &extension : optional_extensions) {
+                const auto extension_name = std::string(extension);
+                if (std::ranges::any_of(available_extensions, 
+                    [extension_name](const auto &e) { 
+                        return strcmp(extension_name.c_str(), e.extensionName) == 0; }))
+                    extensions.push_back(extension);
+            }
         }
-        else {
-            supported_blocks.erase(debug_utils_it);
-        }
+
+        const auto exists = [&extensions](const char *extension) {
+            return std::ranges::any_of(extensions, 
+                [extension](const auto &e) { 
+                    return strcmp(extension, e) == 0; });
+        };
+
+        m_vk_device_features.headless_surface = exists("VK_EXT_headless_surface");
+        m_vk_device_features.win32_surface = exists("VK_KHR_win32_surface");
+        m_vk_device_features.wayland_surface = exists("VK_KHR_wayland_surface");
+        m_vk_device_features.xcb_surface = exists("VK_KHR_xcb_surface");
+        m_vk_device_features.xlib_surface = exists("VK_KHR_xlib_surface");
+        m_vk_device_features.surface_maintenance1 = exists("VK_KHR_surface_maintenance1");
 
         const auto app_info
             = vk::ApplicationInfo{}
@@ -535,7 +529,7 @@ namespace DnmRHI::Vk {
                 ;
 
         auto enabled_features = std::vector{
-            // TODO: my gpu crached when best practices enabled(, and validation layer)
+            // TODO: my gpu crached when best practices enabled(and validation layer)
             // vk::ValidationFeatureEnableEXT::eBestPractices,
             vk::ValidationFeatureEnableEXT::eSynchronizationValidation,
             vk::ValidationFeatureEnableEXT::eDebugPrintf,
@@ -574,20 +568,19 @@ namespace DnmRHI::Vk {
                 .setPNext(&debug_create_info)
                 ;
 
-        VpInstanceCreateInfo vp_instance_create_info{};
-        vp_instance_create_info.pCreateInfo = reinterpret_cast<const VkInstanceCreateInfo *>(&instance_create_info);
-        vp_instance_create_info.enabledProfileBlockCount = supported_blocks.size();
-        vp_instance_create_info.pEnabledProfileBlocks = supported_blocks.data();
-
-        auto result = vpCreateInstance(vp_functions, &vp_instance_create_info, TO_C_CONST_PTR(*GetAllocationCallbacks()), reinterpret_cast<VkInstance *>(&m_instance));
-        if (result != VK_SUCCESS) return Vk_To(vk::Result(result));
+        const auto instance_or_res = vk::createInstance(instance_create_info, GetAllocationCallbacks());
+        if (instance_or_res.result != vk::Result::eSuccess) {
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID{0}, "Failed to create instance");
+            return Vk_To(instance_or_res.result);
+        }
+        m_instance = instance_or_res.value;
 
         VULKAN_HPP_DEFAULT_DISPATCHER.init(m_instance);
 
         if (GetSettings().api_validation_layer) {
             const auto debug_messenger_or_res = m_instance.createDebugUtilsMessengerEXT(debug_create_info, GetAllocationCallbacks());
             if (debug_messenger_or_res.result != vk::Result::eSuccess) {
-                Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create debug messenger");
+                Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID{0}, "Failed to create debug messenger");
                 return Vk_To(debug_messenger_or_res.result);
             }
             m_debug_messenger = debug_messenger_or_res.value;
@@ -595,13 +588,9 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
 
-    Result Device::CreateDevice(const VpFunctions &vp_functions) noexcept {
+    Result Device::CreateDevice() noexcept {
         for (const auto device : m_instance.enumeratePhysicalDevices().value) {
-            vk::PhysicalDeviceVulkan11Properties vk11{};
-            vk::PhysicalDeviceProperties2 properties{};
-            properties.pNext = &vk11;
-            device.getProperties2(&properties);
-
+            const auto vk11 = Utility::GetVulkanPhysicalDeviceProperties<vk::PhysicalDeviceVulkan11Properties>(device);
             if (vk11.deviceUUID == m_device_info.device_uuid) {
                 m_physical_device = device;
                 break;
@@ -612,7 +601,7 @@ namespace DnmRHI::Vk {
 
         {
             //?
-            m_vk_device_properties.pipeline_cache_uuid = m_physical_device.getProperties().pipelineCacheUUID;
+            m_vk_device_properties.pipeline_cache_uuid = GetVulkanPhysicalDeviceProperties().pipelineCacheUUID;
         }
 
         const float queue_priorities = 1.f;
@@ -641,7 +630,7 @@ namespace DnmRHI::Vk {
         {
             m_queue_families[static_cast<u32>(QueueType::eGeneral)] = -1;
             m_queue_families[static_cast<u32>(QueueType::eCompute)] = -1;
-            m_queue_families[static_cast<u32>(QueueType::eCompute)] = -1;
+            m_queue_families[static_cast<u32>(QueueType::eCopy)] = -1;
 
             u32 general_queue_count{};
             u32 compute_queue_count{};
@@ -711,7 +700,240 @@ namespace DnmRHI::Vk {
         if (compute_queue_create_info.queueCount) queues.push_back(compute_queue_create_info);
         if (copy_queue_create_info.queueCount) queues.push_back(copy_queue_create_info);
 
-        m_device = CreateDeviceManual(vp_functions, m_instance, m_physical_device, m_settings, m_vk_settings, queues, m_vk_device_features, GetAllocationCallbacks());
+        const auto available_extensions = m_physical_device.enumerateDeviceExtensionProperties().value;
+
+        std::vector<const char *> extensions{
+            "VK_EXT_conditional_rendering",
+            "VK_KHR_swapchain",
+            "VK_EXT_memory_budget",
+            "VK_EXT_calibrated_timestamps",
+            "VK_EXT_conservative_rasterization",
+            "VK_EXT_descriptor_buffer",
+            "VK_KHR_compute_shader_derivatives",
+            "VK_EXT_mesh_shader",
+            "VK_KHR_ray_query",
+            "VK_KHR_fragment_shading_rate",
+            "VK_KHR_ray_tracing_maintenance1",
+            "VK_KHR_ray_tracing_pipeline",
+            "VK_KHR_acceleration_structure",
+            "VK_KHR_deferred_host_operations",
+            "VK_EXT_mutable_descriptor_type"
+        };
+
+        //TODO: rename
+        const auto has_extension = [&available_extensions, &extensions](const char *extension) {
+            return std::ranges::any_of(available_extensions, 
+                [extension, &extensions](const auto &e) { 
+                    const auto result = strcmp(extension, e.extensionName) == 0;
+                    if (result) extensions.push_back(extension);
+                    return result;
+                });
+        };
+
+        void *p_next{};
+
+        vk::PhysicalDeviceOpacityMicromapFeaturesEXT opacity_micromap_features{};
+        if (has_extension("VK_EXT_opacity_micromap")) {
+            ADD_P_NEXT(opacity_micromap_features);
+        }
+
+        vk::PhysicalDeviceRayTracingInvocationReorderFeaturesEXT ray_tracing_invocation_reorder_features{};
+        if (has_extension("VK_EXT_ray_tracing_invocation_reorder")) {
+            ADD_P_NEXT(ray_tracing_invocation_reorder_features);
+        }
+
+        vk::PhysicalDeviceSwapchainMaintenance1FeaturesKHR swapchain_maintenance1_features{};
+        if (has_extension("VK_KHR_swapchain_maintenance1")) {
+            ADD_P_NEXT(swapchain_maintenance1_features);
+        }
+
+        has_extension("VK_EXT_shader_stencil_export");
+
+        vk::PhysicalDeviceUnifiedImageLayoutsFeaturesKHR unified_image_layouts_features{};
+        if (has_extension("VK_KHR_unified_image_layouts")) {
+            ADD_P_NEXT(unified_image_layouts_features);
+        }
+
+        vk::PhysicalDevicePageableDeviceLocalMemoryFeaturesEXT pageable_device_memory_features{};
+        vk::PhysicalDeviceMemoryPriorityFeaturesEXT memory_priority_features{};
+        if (has_extension("VK_EXT_pageable_device_local_memory") && has_extension("VK_EXT_memory_priority")) {
+            ADD_P_NEXT(pageable_device_memory_features);
+            ADD_P_NEXT(memory_priority_features);
+        }
+
+        vk::PhysicalDeviceDescriptorHeapFeaturesEXT descriptor_heap_features{};
+        vk::PhysicalDeviceShaderUntypedPointersFeaturesKHR shader_untyped_pointer_features{};
+        if (has_extension("VK_EXT_descriptor_heap") && has_extension("VK_KHR_shader_untyped_pointers")) {
+            ADD_P_NEXT(descriptor_heap_features);
+            ADD_P_NEXT(shader_untyped_pointer_features);
+        }
+
+        vk::PhysicalDeviceMutableDescriptorTypeFeaturesEXT mutable_descriptor_type_features{};
+        ADD_P_NEXT(mutable_descriptor_type_features);
+        vk::PhysicalDeviceComputeShaderDerivativesFeaturesKHR compute_shader_derivatives_features{};
+        ADD_P_NEXT(compute_shader_derivatives_features);
+        vk::PhysicalDeviceRayTracingPipelineFeaturesKHR ray_tracing_pipeline_features{};
+        ADD_P_NEXT(ray_tracing_pipeline_features);
+        vk::PhysicalDeviceAccelerationStructureFeaturesKHR acceleration_structure_features{};
+        ADD_P_NEXT(acceleration_structure_features);
+        vk::PhysicalDeviceRayTracingMaintenance1FeaturesKHR ray_tracing_maintenance1_features{};
+        ADD_P_NEXT(ray_tracing_maintenance1_features);
+        vk::PhysicalDeviceFragmentShadingRateFeaturesKHR fragment_shading_rate_features{};
+        ADD_P_NEXT(fragment_shading_rate_features);
+        vk::PhysicalDeviceRayQueryFeaturesKHR ray_query_features{};
+        ADD_P_NEXT(ray_query_features);
+        vk::PhysicalDeviceMeshShaderFeaturesEXT mesh_shader_features{};
+        ADD_P_NEXT(mesh_shader_features);
+        vk::PhysicalDeviceDescriptorBufferFeaturesEXT descriptor_buffer_features{};
+        ADD_P_NEXT(descriptor_buffer_features);
+        vk::PhysicalDeviceConditionalRenderingFeaturesEXT conditional_rendering_features{};
+        ADD_P_NEXT(conditional_rendering_features);
+        vk::PhysicalDeviceVulkan14Features vk14{};
+        ADD_P_NEXT(vk14);
+        vk::PhysicalDeviceVulkan13Features vk13{};
+        ADD_P_NEXT(vk13);
+        vk::PhysicalDeviceVulkan12Features vk12{};
+        ADD_P_NEXT(vk12);
+        vk::PhysicalDeviceVulkan11Features vk11{};
+        ADD_P_NEXT(vk11);
+        vk::PhysicalDeviceFeatures2 features2{};
+        ADD_P_NEXT(features2);
+
+        opacity_micromap_features.micromap = true;
+
+        ray_tracing_invocation_reorder_features.rayTracingInvocationReorder = true;
+
+        swapchain_maintenance1_features.swapchainMaintenance1 = true;
+
+        unified_image_layouts_features.unifiedImageLayouts = true;
+
+        pageable_device_memory_features.pageableDeviceLocalMemory = true;
+        memory_priority_features.memoryPriority = true;
+
+        descriptor_heap_features.descriptorHeap = true;
+        shader_untyped_pointer_features.shaderUntypedPointers = true;
+
+        mutable_descriptor_type_features.mutableDescriptorType = true;
+
+        compute_shader_derivatives_features.computeDerivativeGroupLinear = true;
+        compute_shader_derivatives_features.computeDerivativeGroupQuads = true;
+
+        ray_tracing_pipeline_features.rayTracingPipeline = true;
+        ray_tracing_pipeline_features.rayTracingPipelineTraceRaysIndirect = true;
+
+        acceleration_structure_features.accelerationStructure = true;
+        acceleration_structure_features.descriptorBindingAccelerationStructureUpdateAfterBind = true;
+
+        ray_tracing_maintenance1_features.rayTracingMaintenance1 = true;
+        ray_tracing_maintenance1_features.rayTracingPipelineTraceRaysIndirect2 = true;
+
+        fragment_shading_rate_features.attachmentFragmentShadingRate = true;
+        fragment_shading_rate_features.pipelineFragmentShadingRate = true;
+        fragment_shading_rate_features.primitiveFragmentShadingRate = true;
+
+        ray_query_features.rayQuery = true;
+
+        mesh_shader_features.meshShader = true;
+        mesh_shader_features.taskShader = true;
+        mesh_shader_features.primitiveFragmentShadingRateMeshShader = true;
+
+        descriptor_buffer_features.descriptorBuffer = true;
+
+        conditional_rendering_features.conditionalRendering = true;
+
+        vk14.maintenance5 = true;
+
+        vk13.computeFullSubgroups = true;
+        vk13.dynamicRendering = true;
+        vk13.inlineUniformBlock = true;
+        vk13.maintenance4 = true;
+        vk13.pipelineCreationCacheControl = true;
+        vk13.privateData = true;
+        vk13.robustImageAccess = true;
+        vk13.shaderDemoteToHelperInvocation = true;
+        vk13.shaderIntegerDotProduct = true;
+        vk13.shaderTerminateInvocation = true;
+        vk13.shaderZeroInitializeWorkgroupMemory = true;
+        vk13.subgroupSizeControl = true;
+        vk13.synchronization2 = true;
+
+        vk12.bufferDeviceAddress = true;
+        vk12.descriptorBindingPartiallyBound = true;
+        vk12.descriptorBindingSampledImageUpdateAfterBind = true;
+        vk12.descriptorBindingUniformBufferUpdateAfterBind = true;
+        vk12.descriptorBindingStorageImageUpdateAfterBind = true;
+        vk12.descriptorBindingUpdateUnusedWhilePending = true;
+        vk12.descriptorBindingVariableDescriptorCount = true;
+        vk12.descriptorIndexing = true;
+        vk12.drawIndirectCount = true;
+        vk12.hostQueryReset = true;
+        vk12.imagelessFramebuffer = true;
+        vk12.runtimeDescriptorArray = true;
+        vk12.scalarBlockLayout = true;
+        vk12.samplerFilterMinmax = true;
+        vk12.samplerMirrorClampToEdge = true;
+        vk12.separateDepthStencilLayouts = true;
+        vk12.shaderInt8 = true;
+        vk12.shaderFloat16 = true;
+        vk12.shaderOutputLayer = true;
+        vk12.shaderOutputViewportIndex = true;
+        vk12.shaderSampledImageArrayNonUniformIndexing = true;
+        vk12.shaderStorageBufferArrayNonUniformIndexing = true;
+        vk12.shaderStorageImageArrayNonUniformIndexing = true;
+        vk12.shaderUniformBufferArrayNonUniformIndexing = true;
+        vk12.shaderSubgroupExtendedTypes = true;
+        vk12.storageBuffer8BitAccess = true;
+        vk12.subgroupBroadcastDynamicId = true;
+        vk12.timelineSemaphore = true;
+        vk12.uniformBufferStandardLayout = true;
+        vk12.vulkanMemoryModel = true;
+        vk12.vulkanMemoryModelDeviceScope = true;
+
+        vk11.multiview = true;
+        vk11.shaderDrawParameters = true;
+        vk11.variablePointers = true;
+        vk11.variablePointersStorageBuffer = true;
+        vk11.storageBuffer16BitAccess = true;
+        vk11.storageInputOutput16 = GetVulkanPhysicalDeviceFeatures<vk::PhysicalDeviceVulkan11Features>().storageInputOutput16;
+
+        features2.features.vertexPipelineStoresAndAtomics = true;
+        features2.features.fragmentStoresAndAtomics = true;
+        features2.features.multiDrawIndirect = true;
+        features2.features.imageCubeArray = true;
+        features2.features.depthClamp = true;
+        features2.features.depthBiasClamp = true;
+        features2.features.shaderCullDistance = true;
+        features2.features.shaderClipDistance = true;
+        features2.features.independentBlend = true;
+        features2.features.inheritedQueries = true;
+        features2.features.samplerAnisotropy = true;
+        features2.features.sampleRateShading = true;
+        features2.features.textureCompressionBC = true;
+        features2.features.shaderInt16 = true;
+        features2.features.shaderSampledImageArrayDynamicIndexing = true;
+        features2.features.shaderStorageImageArrayDynamicIndexing = true;
+        features2.features.shaderUniformBufferArrayDynamicIndexing = true;
+        features2.features.drawIndirectFirstInstance = true;
+        features2.features.shaderStorageImageWriteWithoutFormat = true;
+        features2.features.multiViewport = true;
+        features2.features.pipelineStatisticsQuery = true;
+        features2.features.fullDrawIndexUint32 = true;
+        features2.features.shaderInt64 = true;
+
+        const auto create_info 
+            = vk::DeviceCreateInfo{}
+                .setQueueCreateInfos(queues)
+                .setPEnabledExtensionNames(extensions)
+                .setPNext(p_next);
+                ;
+
+        const auto device_or_res = m_physical_device.createDevice(create_info);
+        if (!device_or_res.has_value()) {
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID{0}, "Failed to create device");
+            return Vk_To(device_or_res.result);
+        }
+
+        m_device = device_or_res.value;
 
         {
 			m_queues[static_cast<u32>(QueueType::eGeneral)] = m_device.getQueue(m_queue_families[static_cast<u32>(QueueType::eGeneral)], 0);
@@ -719,62 +941,46 @@ namespace DnmRHI::Vk {
 			// if compute queue has own family
 			if (m_queue_families[static_cast<u32>(QueueType::eCompute)] != m_queue_families[static_cast<u32>(QueueType::eGeneral)]) {
 				m_queues[static_cast<u32>(QueueType::eCompute)] = m_device.getQueue(m_queue_families[static_cast<u32>(QueueType::eCompute)], 0);
-				// Terminal::Info(StringHelper::GetTypeName(this), "Compute queue uses own family, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCompute)]);
+                Message(MessageSeverity::eInfo, MessageCategory::eRHI, MessageID{0}, std::format("Compute queue uses own family, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCompute)]));
 			}
 			else if (general_queue_create_info.queueCount > 1) {
 				m_queues[static_cast<u32>(QueueType::eCompute)] = m_device.getQueue(m_queue_families[static_cast<u32>(QueueType::eCompute)], 1);
-				// Terminal::Info(StringHelper::GetTypeName(this), "Compute queue uses graphics queue family");
+                Message(MessageSeverity::eInfo, MessageCategory::eRHI, MessageID{0}, std::format("Compute queue uses graphics queue family, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCompute)]));
 			}
 			else {
 				m_queues[static_cast<u32>(QueueType::eCompute)] = m_queues[static_cast<u32>(QueueType::eGeneral)];
-				// Terminal::Info(StringHelper::GetTypeName(this), "Compute queue same with graphics queue");
+                Message(MessageSeverity::eInfo, MessageCategory::eRHI, MessageID{0}, std::format("Compute queue same with graphics queue, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCompute)]));
 			}
 
 			if (m_queue_families[static_cast<u32>(QueueType::eCopy)] == m_queue_families[static_cast<u32>(QueueType::eGeneral)]) {
 				if (general_queue_create_info.queueCount > 1) {
 					m_queues[static_cast<u32>(QueueType::eCopy)] = m_device.getQueue(m_queue_families[static_cast<u32>(QueueType::eGeneral)], 1);
-					// Terminal::Info(StringHelper::GetTypeName(this), "Transfer queue uses graphics queue family");
+                    Message(MessageSeverity::eInfo, MessageCategory::eRHI, MessageID{0}, std::format("Transfer queue uses graphics queue family, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCopy)]));
 				}
 				else {
 					m_queues[static_cast<u32>(QueueType::eCopy)] = m_queues[static_cast<u32>(QueueType::eGeneral)];
-					// Terminal::Info(StringHelper::GetTypeName(this), "Transfer queue same with graphics queue");
+                    Message(MessageSeverity::eInfo, MessageCategory::eRHI, MessageID{0}, std::format("Transfer queue same with graphics queue, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCopy)]));
 				}
 			}
 			else if (m_queue_families[static_cast<u32>(QueueType::eCopy)] == m_queue_families[static_cast<u32>(QueueType::eCompute)]) {
 				if (compute_queue_create_info.queueCount > 1) {
 					m_queues[static_cast<u32>(QueueType::eCopy)] = m_device.getQueue(m_queue_families[static_cast<u32>(QueueType::eCompute)], 1);
-					// Terminal::Info(StringHelper::GetTypeName(this), "Transfer queue uses compute queue family");
+                    Message(MessageSeverity::eInfo, MessageCategory::eRHI, MessageID{0}, std::format("Transfer queue uses compute queue family, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCopy)]));
 				}
 				else {
 					m_queues[static_cast<u32>(QueueType::eCopy)] = m_queues[static_cast<u32>(QueueType::eCompute)];
-					// Terminal::Info(StringHelper::GetTypeName(this), "Transfer queue same with compute queue");
+                    Message(MessageSeverity::eInfo, MessageCategory::eRHI, MessageID{0}, std::format("Transfer queue same with compute queue, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCopy)]));
 				}
 			}
 			else /* transfer queue has own family */ {
 				m_queues[static_cast<u32>(QueueType::eCopy)] = m_device.getQueue(m_queue_families[static_cast<u32>(QueueType::eCopy)], 0);
-				// Terminal::Info(StringHelper::GetTypeName(this), "Transfer queue uses own family, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCopy)]);
+                Message(MessageSeverity::eInfo, MessageCategory::eRHI, MessageID{0}, std::format("Transfer queue uses own family, index: {} ", m_queue_families[static_cast<u32>(QueueType::eCopy)]));
 			}
 		}
 
         SET_DEBUG_NAME_VK_OBJECT(GetDevice(), m_queues[static_cast<u32>(QueueType::eGeneral)], "general queue");
         SET_DEBUG_NAME_VK_OBJECT(GetDevice(), m_queues[static_cast<u32>(QueueType::eCompute)], "compute queue");
         SET_DEBUG_NAME_VK_OBJECT(GetDevice(), m_queues[static_cast<u32>(QueueType::eCopy)], "copy queue");
-
-        {
-            void *p_next{};
-            vk::PhysicalDeviceDescriptorHeapPropertiesEXT descriptor_heap_properties{};
-            if (m_vk_device_features.descriptor_heap)
-                ADD_P_NEXT(descriptor_heap_properties);
-
-            vk::PhysicalDeviceDescriptorBufferPropertiesEXT descriptor_buffer_properties{};
-            ADD_P_NEXT(descriptor_buffer_properties);
-
-            vk::PhysicalDeviceProperties2 properties_chain{};
-            ADD_P_NEXT(properties_chain);
-
-            auto &properties10 = properties_chain.properties;
-            m_physical_device.getProperties2(&properties_chain);
-        }
 
         VULKAN_HPP_DEFAULT_DISPATCHER.init(m_device);
         return Result::eSuccess;
@@ -808,7 +1014,7 @@ namespace DnmRHI::Vk {
         if (m_vk_device_features.descriptor_heap) {
             const auto manager_or_result = DescriptorManagerHeap::Create(*this);
             if (!manager_or_result.has_value()) {
-                Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create descriptor manager");
+                Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID{0}, "Failed to create descriptor manager");
                 return manager_or_result.error();
             }
             m_descriptor_manager = manager_or_result.value();
@@ -816,7 +1022,7 @@ namespace DnmRHI::Vk {
         else {
             const auto manager_or_result = DescriptorManagerBuffer::Create(*this);
             if (!manager_or_result.has_value()) {
-                Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create descriptor manager");
+                Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID{0}, "Failed to create descriptor manager");
                 return manager_or_result.error();
             }
             m_descriptor_manager = manager_or_result.value();
@@ -826,8 +1032,8 @@ namespace DnmRHI::Vk {
 
     Result Device::CreateSlangSession() noexcept {
         slang::createGlobalSession(&m_compiler_global_session);
-        if (!m_compiler_session) {
-            Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create slang session");
+        if (!m_compiler_global_session) {
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID{0}, "Failed to create slang global session");
             return Result::eUnknown;
         }
         
@@ -936,7 +1142,7 @@ namespace DnmRHI::Vk {
 
         m_compiler_global_session->createSession(session_desc, &m_compiler_session);
         if (!m_compiler_session) {
-            Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID{0}, "Failed to create slang session");
+            Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID{0}, "Failed to create slang compiler session");
             return Result::eUnknown;
         }
         return Result::eSuccess;
@@ -992,7 +1198,7 @@ namespace DnmRHI::Vk {
             res = vmaCreateBufferWithAlignment(GetAllocator(), (VkBufferCreateInfo *)&create_info, &alloc_create_info, desc.align, (VkBuffer *)&buffer, &alloc, &alloc_info);
 
         if (res != VK_SUCCESS) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
             return std::unexpected{Vk_To(vk::Result(res))};
         }
@@ -1037,7 +1243,7 @@ namespace DnmRHI::Vk {
         const auto res = vmaCreateImage(GetAllocator(), TO_C_CONST_PTR(image_create_info), &alloc_create_info, TO_C_PTR(image), &allocation, nullptr);
 
         if (res != VK_SUCCESS) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create image, vk::Result: {}", vk::to_string(vk::Result(res))));
             return std::unexpected{Vk_To(vk::Result(res))};
         }
@@ -1053,7 +1259,7 @@ namespace DnmRHI::Vk {
                 GetQueueFamilyIndex(desc.queue_type)), GetAllocationCallbacks());
 
         if (!cmd_pool_or_result.has_value()) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create command pool, vk::Result: {}", vk::to_string(cmd_pool_or_result.result)));
             return std::unexpected{Vk_To(cmd_pool_or_result.result)};
         }
@@ -1067,7 +1273,7 @@ namespace DnmRHI::Vk {
                 1));
 
         if (!cmd_buffers_or_result.has_value()) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create command buffer, vk::Result: {}", vk::to_string(cmd_buffers_or_result.result)));
             return std::unexpected{Vk_To(cmd_buffers_or_result.result)};
         }
@@ -1224,7 +1430,7 @@ namespace DnmRHI::Vk {
             );
         
         if (!pipeline_or_result.has_value()) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create graphics pipeline, vk::Result: {}", vk::to_string(pipeline_or_result.result)));
             return std::unexpected{Vk_To(pipeline_or_result.result)};
         }
@@ -1267,7 +1473,7 @@ namespace DnmRHI::Vk {
         );
 
         if (!pipeline_or_result.has_value()) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create compute pipeline, vk::Result: {}", vk::to_string(pipeline_or_result.result)));
             return std::unexpected{Vk_To(pipeline_or_result.result)};
         }
@@ -1290,7 +1496,7 @@ namespace DnmRHI::Vk {
 
         const auto semaphore_or_value = GetDevice().createSemaphore(create_info, GetAllocationCallbacks());
         if (!semaphore_or_value.has_value()) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create semaphore, vk::Result: {}", vk::to_string(semaphore_or_value.result)));
             return std::unexpected{Vk_To(semaphore_or_value.result)};
         }
@@ -1345,7 +1551,7 @@ namespace DnmRHI::Vk {
         }
 #endif
         if (!surface_or_result.has_value()) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to create surface, vk::Result: {}", vk::to_string(surface_or_result.result)));
             return std::unexpected{Vk_To(surface_or_result.result)};
         }
@@ -1374,7 +1580,7 @@ namespace DnmRHI::Vk {
             const auto image_view_or_result = GetDevice().createImageView(image_view_create_info, GetAllocationCallbacks());
 
             if (!image_view_or_result.has_value()) {
-                Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to create image view, vk::Result: {}", vk::to_string(image_view_or_result.result)));
                 return std::unexpected{Vk_To(image_view_or_result.result)};
             }
@@ -1387,7 +1593,7 @@ namespace DnmRHI::Vk {
     Result Device::IWriteUniformBufferDescriptor(u32 index, DnmRHI::Buffer &buffer, BufferSubresource subresource) noexcept {
         const auto result = m_descriptor_manager->WriteUniformBufferDescriptor(index, static_cast<Vk::Buffer &>(buffer), subresource);
         if (result != vk::Result::eSuccess) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to write uniform buffer descriptor, vk::Result: {}", vk::to_string(result)));
         }
         return Vk_To(result);
@@ -1396,7 +1602,7 @@ namespace DnmRHI::Vk {
     Result Device::IWriteSampledImageDescriptor(u32 index, DnmRHI::ImageView &image_view) noexcept {
         const auto result = m_descriptor_manager->WriteSampledImageDescriptor(index, static_cast<Vk::ImageView &>(image_view));
         if (result != vk::Result::eSuccess) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to write sampled image descriptor, vk::Result: {}", vk::to_string(result)));
         }
         return Vk_To(result);    
@@ -1405,7 +1611,7 @@ namespace DnmRHI::Vk {
     Result Device::IWriteStorageImageDescriptor(u32 index, DnmRHI::ImageView &image_view) noexcept {
         const auto result = m_descriptor_manager->WriteStorageImageDescriptor(index, static_cast<Vk::ImageView &>(image_view));
         if (result != vk::Result::eSuccess) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to write storage image descriptor, vk::Result: {}", vk::to_string(result)));
         }
         return Vk_To(result);
@@ -1414,7 +1620,7 @@ namespace DnmRHI::Vk {
     Result Device::IWriteSamplerDescriptor(u32 index, const SamplerDesc &sampler) noexcept {
         const auto result = m_descriptor_manager->WriteSamplerDescriptor(index, sampler);
         if (result != vk::Result::eSuccess) {
-            Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to write sampler descriptor, vk::Result: {}", vk::to_string(result)));
         }
         return Vk_To(result);

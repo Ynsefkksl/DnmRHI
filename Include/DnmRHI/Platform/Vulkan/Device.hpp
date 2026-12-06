@@ -19,6 +19,35 @@
 typedef struct VpFunctions_T *VpFunctions;
 
 namespace DnmRHI::Vk {
+    namespace Utility {
+        template<typename T = void, typename Dispatcher = std::decay_t<decltype(::vk::detail::defaultDispatchLoaderDynamic)>> 
+        [[nodiscard]] auto GetVulkanPhysicalDeviceProperties(vk::PhysicalDevice physical_device, const Dispatcher &dispatcher = VULKAN_HPP_DEFAULT_DISPATCHER) noexcept {
+            if constexpr (std::is_same_v<T, void> || std::is_same_v<T, vk::PhysicalDeviceProperties>) {
+                return physical_device.getProperties(dispatcher);
+            }
+            else {
+                T properties{};
+                vk::PhysicalDeviceProperties2 properties_chain{};
+                properties_chain.pNext = &properties;
+                physical_device.getProperties2(&properties_chain, dispatcher);
+                return properties;
+            }
+        }
+    
+        template <typename T, typename Dispatcher = std::decay_t<decltype(::vk::detail::defaultDispatchLoaderDynamic)>> auto GetVulkanPhysicalDeviceFeatures(vk::PhysicalDevice physical_device, const Dispatcher &dispatcher = VULKAN_HPP_DEFAULT_DISPATCHER) noexcept {
+            if constexpr (std::is_same_v<T, void> || std::is_same_v<T, vk::PhysicalDeviceFeatures>) {
+                return physical_device.getFeatures(dispatcher);
+            }
+            else {
+                T features{};
+                vk::PhysicalDeviceFeatures2 features_chain{};
+                features_chain.pNext = &features;
+                physical_device.getFeatures2(&features_chain, dispatcher);
+                return features;
+            }
+        }
+    }
+
     class DescriptorManager;
     class Image;
     class Buffer;
@@ -104,9 +133,19 @@ namespace DnmRHI::Vk {
         [[nodiscard]] auto GetVulkanSettings() const noexcept { return m_vk_settings; }
         [[nodiscard]] auto GetVulkanDeviceProperties() const noexcept { return m_vk_device_properties; }
         [[nodiscard]] auto GetVulkanDeviceFeatures() const noexcept { return m_vk_device_features; }
+
+        template<typename T = void>
+        [[nodiscard]] auto GetVulkanPhysicalDeviceProperties() const noexcept {
+            return Utility::GetVulkanPhysicalDeviceProperties<T>(m_physical_device);
+        }
+
+        template<typename T = void>
+        [[nodiscard]] auto GetVulkanPhysicalDeviceFeatures() const noexcept {
+            return Utility::GetVulkanPhysicalDeviceFeatures<T>(m_physical_device);
+        }
     private:
-        Result CreateInstance(const VpFunctions &vp_functions) noexcept;
-        Result CreateDevice(const VpFunctions &vp_functions) noexcept;
+        Result CreateInstance() noexcept;
+        Result CreateDevice() noexcept;
         Result CreateVmaAllocator() noexcept;
         Result CreateDescriptorManager() noexcept;
         Result CreateSlangSession() noexcept;

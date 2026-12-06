@@ -159,7 +159,7 @@ namespace DnmRHI::Vk {
         {
             const auto layout_or_result = Utility::CreateResourceDescriptorSetLayout(device, device.GetSettings().resource_count);
             if (!layout_or_result.has_value()) {
-                device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                device.Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to vkCreateDescriptorSetLayout for resource, vk::Result: {}", vk::to_string(layout_or_result.result)));
                 return std::unexpected{Vk_To(layout_or_result.result)};
             }
@@ -168,7 +168,7 @@ namespace DnmRHI::Vk {
         {
             const auto layout_or_result = Utility::CreateSamplerDescriptorSetLayout(device, device.GetSettings().sampler_count);
             if (!layout_or_result.has_value()) {
-                device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                device.Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to vkCreateDescriptorSetLayout for sampler, vk::Result: {}", vk::to_string(layout_or_result.result)));
                 return std::unexpected{Vk_To(layout_or_result.result)};
             }
@@ -183,7 +183,7 @@ namespace DnmRHI::Vk {
         {
             const auto layout_or_result = Utility::CreatePipelineLayout(device, layouts);
             if (!layout_or_result.has_value()) {
-                device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+                device.Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                     std::format("Failed to vkCreatePipelineLayout, vk::Result: {}", vk::to_string(layout_or_result.result)));
                 return std::unexpected{Vk_To(layout_or_result.result)};
             }
@@ -201,7 +201,7 @@ namespace DnmRHI::Vk {
         VkResult res;
         res = Utility::CreateBuffer(device, buff_create_info, 16, resource_buffer);
         if (res != VK_SUCCESS) {
-            device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            device.Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to vmaCreateBufferWithAlignment for resource buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
             return std::unexpected(Vk_To(vk::Result(res)));
         }
@@ -215,7 +215,7 @@ namespace DnmRHI::Vk {
                 
         res = Utility::CreateBuffer(device, buff_create_info, 16, sampler_buffer);
         if (res != VK_SUCCESS) {
-            device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            device.Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to vmaCreateBufferWithAlignment for resource buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
             return std::unexpected(Vk_To(vk::Result(res)));
         }
@@ -323,7 +323,7 @@ namespace DnmRHI::Vk {
     vk::Result DescriptorManagerBuffer::WriteSamplerDescriptor(u32 index, const SamplerDesc &sampler_desc) const noexcept {
         const auto sampler_or_result = m_device.GetDevice().createSampler(GetSamplerCreateInfo(sampler_desc), m_device.GetAllocationCallbacks());
         if (!sampler_or_result.has_value()) {
-            m_device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            m_device.Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to vkCreateSampler, vk::Result: {}", vk::to_string(sampler_or_result.result)));
             return sampler_or_result.result;
         }
@@ -376,7 +376,7 @@ namespace DnmRHI::Vk {
         VkResult res;
         res = Utility::CreateBuffer(device, buff_create_info, dst_heap_properties.resourceHeapAlignment, resource_buffer);
         if (res != VK_SUCCESS) {
-            device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            device.Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to vmaCreateBufferWithAlignment for resource buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
             return std::unexpected(Vk_To(vk::Result(res)));
         }
@@ -387,7 +387,7 @@ namespace DnmRHI::Vk {
 
         res = Utility::CreateBuffer(device, buff_create_info, dst_heap_properties.samplerHeapAlignment, sampler_buffer);
         if (res != VK_SUCCESS) {
-            device.Message(MessageSeverity::eError, MessageCatagory::eGraphicsBackend, MessageID{0}, 
+            device.Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to vmaCreateBufferWithAlignment for sampler buffer, vk::Result: {}", vk::to_string(vk::Result(res))));
             return std::unexpected(Vk_To(vk::Result(res)));
         }

@@ -23,7 +23,7 @@ namespace DnmRHI {
         eError
     };
 
-    enum class MessageCatagory {
+    enum class MessageCategory {
         eGraphicsBackend,
         eShaderCompiler,
         eRHI,
@@ -32,7 +32,7 @@ namespace DnmRHI {
 
     enum class MessageID : u64{};
 
-    using DebugCallbackFn = std::function<void(MessageSeverity severty, MessageCatagory catagory, MessageID message_id, std::string_view message)>;
+    using DebugCallbackFn = std::function<void(MessageSeverity severty, MessageCategory category, MessageID message_id, std::string_view message)>;
 
     struct PresentDesc {
         Swapchain *swapchain;
@@ -171,8 +171,8 @@ namespace DnmRHI {
         [[nodiscard]] const auto &GetDeviceInfo() const noexcept { return m_device_info; }
         [[nodiscard]] auto GetSettings() const noexcept { return m_settings; }
 
-        void Message(MessageSeverity severty, MessageCatagory catagory, MessageID message_id, std::string_view message) {
-            if (m_settings.debug_callback) m_settings.debug_callback(severty, catagory, message_id, message);
+        void Message(MessageSeverity severty, MessageCategory category, MessageID message_id, std::string_view message) {
+            if (m_settings.debug_callback) m_settings.debug_callback(severty, category, message_id, message);
         }
     protected:
         virtual Result IInit() noexcept = 0;

@@ -353,7 +353,7 @@ namespace DnmRHI {
             );
 
             if (diagnostics_blob) {
-                Message(MessageSeverity::eError, MessageCatagory::eRHI, MessageID(~0), "DnmRHI.slang is broken plase create a issue");
+                Message(MessageSeverity::eError, MessageCategory::eRHI, MessageID(~0), "DnmRHI.slang is broken plase create a issue");
                 return Result::eCompileError;
             }
         }
@@ -434,7 +434,6 @@ namespace DnmRHI {
         Slang::ComPtr<slang::IModule> slang_module;
 
         {
-
             for (const auto i : Counter(m_compiler_session->getLoadedModuleCount())) {
                 auto *module_ = m_compiler_session->getLoadedModule(i);
                 if (std::string(module_->getName()) == desc.module_name) {
@@ -453,7 +452,7 @@ namespace DnmRHI {
                     diagnostics_blob.writeRef());
                 if (diagnostics_blob) {
                     // TODO: fix massage ids
-                    Message(!slang_module ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCatagory::eShaderCompiler, 
+                    Message(!slang_module ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCategory::eShaderCompiler, 
                         MessageID{0}, std::string_view{static_cast<const char *>(diagnostics_blob->getBufferPointer()), diagnostics_blob->getBufferSize()});
                     if (!slang_module) {
                         return std::unexpected(Result::eCompileError);
@@ -465,7 +464,7 @@ namespace DnmRHI {
         slang_module->findEntryPointByName(desc.entry_point.data(), entry_point.writeRef());
 
         if (!entry_point) {
-            Message(MessageSeverity::eError, MessageCatagory::eShaderCompiler, 
+            Message(MessageSeverity::eError, MessageCategory::eShaderCompiler, 
                 MessageID{0}, std::format("entry point not found; entry point: {}", desc.entry_point));
             return std::unexpected(Result::eCompileError);
         }
@@ -487,7 +486,7 @@ namespace DnmRHI {
 
             if (diagnostics_blob) {
                 // TODO: fix massage ids
-                Message(!composed_program ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCatagory::eShaderCompiler, 
+                Message(!composed_program ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCategory::eShaderCompiler, 
                     MessageID{0}, std::string_view{static_cast<const char *>(diagnostics_blob->getBufferPointer()), diagnostics_blob->getBufferSize()});
                 if (!composed_program) {
                     return std::unexpected(Result::eCompileError);
@@ -504,7 +503,7 @@ namespace DnmRHI {
 
             if (diagnostics_blob) {
                 // TODO: fix massage ids
-                Message(!linked_program ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCatagory::eShaderCompiler, 
+                Message(!linked_program ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCategory::eShaderCompiler, 
                     MessageID{0}, std::string_view{static_cast<const char *>(diagnostics_blob->getBufferPointer()), diagnostics_blob->getBufferSize()});
                 if (!linked_program) {
                     return std::unexpected(Result::eCompileError);
@@ -523,7 +522,7 @@ namespace DnmRHI {
             linked_program->getEntryPointCode(0, 0, code_blob.writeRef(), diagnostics_blob.writeRef());
             if (diagnostics_blob) {
                 // TODO: fix massage ids
-                Message(!code_blob ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCatagory::eShaderCompiler, 
+                Message(!code_blob ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCategory::eShaderCompiler, 
                     MessageID{0}, std::string_view{static_cast<const c8 *>(diagnostics_blob->getBufferPointer()), diagnostics_blob->getBufferSize()});
                 if (!code_blob) {
                     return std::unexpected(Result::eCompileError);
