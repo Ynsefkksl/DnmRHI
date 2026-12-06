@@ -14,9 +14,6 @@
 #include <DnmRHI/Utility/Counter.hpp>
 #include <DnmRHI/Shader/ByteCodeHeader.hpp>
 #include <DnmRHI/DnmRHIShaderModuleSource.hpp>
-#if defined(DnmRHI_Backend_Vulkan)
-    #include <spirv-tools/optimizer.hpp>
-#endif
 #include <format>
 
 #include <slang/slang.h>
@@ -533,48 +530,96 @@ namespace DnmRHI {
             }
         }
 
+        
         if (m_device_info.api == GraphicsApi::eVulkan) {
-#if defined(DnmRHI_Backend_Vulkan)
+            const auto strip_unused_caps = [] (const u32 *in_data, u32 in_size_bytes,
+                                            u8 *out_data, u32 &out_size_bytes,
+                                            std::span<const u32> caps_to_remove) -> bool {
+                constexpr usize header_words = 5;
+                constexpr u32 op_extension  = 10;
+                constexpr u32 op_capability = 17;
+                constexpr u32 magic = 0x07230203;
 
-            std::vector<u32> optimized_binary;
-            {
-                spvtools::Optimizer opt(SPV_ENV_VULKAN_1_4);            
-                
-                opt.RegisterPass(spvtools::CreateTrimCapabilitiesPass());
+                out_size_bytes = 0;
 
-                opt.Run((u32 *)code_blob->getBufferPointer(), code_blob->getBufferSize(), &optimized_binary, nullptr);
-            }
+                if (!in_data || !out_data || (in_size_bytes % sizeof(u32)) != 0)
+                    return false;
 
-            u32 optimized_binary_size = static_cast<u32>(optimized_binary.size() * sizeof(u32));
-            u8 *optimized_binary_ptr = reinterpret_cast<u8 *>(optimized_binary.data());
+                const usize word_count = in_size_bytes / sizeof(u32);
+                if (word_count < header_words || in_data[0] != magic)
+                    return false;
 
+                std::memcpy(out_data, in_data, header_words * sizeof(u32));
+                usize out_words = header_words;
+                usize i = header_words;
+
+                while (i < word_count) {
+                    const u32 opcode = in_data[i] & 0xFFFF;
+                    const u32 count  = in_data[i] >> 16;
+
+                    if (count == 0 || count > word_count - i)
+                        return false;                       // bozuk modül
+
+                    if (opcode != op_capability && opcode != op_extension)
+                        break;
+
+                    const bool remove =
+                        opcode == op_capability && count >= 2 &&
+                        std::find(caps_to_remove.begin(), caps_to_remove.end(), in_data[i + 1]) != caps_to_remove.end();
+
+                    if (!remove) {
+                        std::memcpy(out_data + out_words * sizeof(u32), in_data + i, count * sizeof(u32));
+                        out_words += count;
+                    }
+                    i += count;
+                }
+
+                if (i < word_count) {
+                    std::memcpy(out_data + out_words * sizeof(u32), in_data + i, (word_count - i) * sizeof(u32));
+                    out_words += word_count - i;
+                }
+
+                out_size_bytes = static_cast<u32>(out_words * sizeof(u32));
+                return true;
+            };
             const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
-            auto *shader_byte_code = ::operator new(
-                optimized_binary_size, 
+            auto *shader_byte_code = static_cast<u8 *>(::operator new(
+                code_blob->getBufferSize() + header_size, 
                 std::align_val_t{16}, 
-                std::nothrow);
+                std::nothrow));
 
-            Shader shader(optimized_binary_ptr, optimized_binary_size);
+            u32 byte_code_size{};
+
+            static constexpr auto caps_to_remove = std::array{
+                4435u, //spv::CapabilityStoragePushConstant16
+                4450u, //spv::CapabilityStoragePushConstant8
+            };
+
+            // slang puts unnecessary capabilities in the spirv code, which causes validation errors on some devices, so we remove them here
+            strip_unused_caps(static_cast<const u32 *>(code_blob->getBufferPointer()), static_cast<u32>(code_blob->getBufferSize()), 
+                shader_byte_code + header_size, byte_code_size, caps_to_remove);
+
+            // TODO: validate generated code
+
+            Shader shader(shader_byte_code);
 
             auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(shader_byte_code);
             shader_header->magic = ShaderHeaderMagic();
-            shader_header->byte_code_size = optimized_binary_size;
+            shader_header->byte_code_size = byte_code_size;
             shader_header->stage = ToSlangShaderStageFlagBits(entry_point_refl->getStage());
             shader_header->entry_point_name_length = entry_point_name_size;
 
             std::memcpy(shader_header->entry_point_name, entry_point_refl->getName(), entry_point_name_size + 1);
-            std::memcpy(optimized_binary_ptr + header_size, optimized_binary_ptr, optimized_binary_size);
             return shader;
-#endif
         }
         else {
             const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
-            auto *shader_byte_code = ::operator new(
+            auto *shader_byte_code = static_cast<u8 *>(::operator new(
                 code_blob->getBufferSize() + header_size, 
                 std::align_val_t{16}, 
-                std::nothrow);
+                std::nothrow));
     
-            Shader shader(static_cast<u8 *>(shader_byte_code), code_blob->getBufferSize() + header_size);
+            Shader shader(shader_byte_code);
     
             auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(shader_byte_code);
             shader_header->magic = ShaderHeaderMagic();
@@ -583,7 +628,7 @@ namespace DnmRHI {
             shader_header->entry_point_name_length = entry_point_name_size;
     
             std::memcpy(shader_header->entry_point_name, entry_point_refl->getName(), entry_point_name_size + 1);
-            std::memcpy(static_cast<u8 *>(shader_byte_code) + header_size, code_blob->getBufferPointer(), code_blob->getBufferSize());
+            std::memcpy(shader_byte_code + header_size, code_blob->getBufferPointer(), code_blob->getBufferSize());
 
             return shader;
         }

@@ -12,8 +12,6 @@ endif()
 project("DnmRHI")
 
 find_package(Vulkan REQUIRED)
-find_package(SPIRV-Tools CONFIG REQUIRED)
-find_package(SPIRV-Tools-opt CONFIG REQUIRED)
 find_package(slang CONFIG REQUIRED)
 
 option(EXAMPLES "enable examples" ON)
@@ -57,8 +55,6 @@ target_include_directories(DnmRHI PUBLIC
 
 target_link_libraries(DnmRHI PRIVATE
     Vulkan::Headers
-    SPIRV-Tools-static
-    SPIRV-Tools-opt
     slang::slang
     $<$<PLATFORM_ID:Linux>:xkbcommon-x11>
     $<$<PLATFORM_ID:Linux>:xkbcommon>

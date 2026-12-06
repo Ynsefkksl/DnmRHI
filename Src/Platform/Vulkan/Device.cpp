@@ -241,6 +241,7 @@ namespace DnmRHI {
                 if (!vk11.variablePointers) continue;
                 if (!vk11.variablePointersStorageBuffer) continue;
                 if (!vk11.storageBuffer16BitAccess) continue;
+                if (!vk11.uniformAndStorageBuffer16BitAccess) continue;
     
                 if (!features.vertexPipelineStoresAndAtomics) continue;
                 if (!features.fragmentStoresAndAtomics) continue;
@@ -887,12 +888,14 @@ namespace DnmRHI::Vk {
         vk12.uniformBufferStandardLayout = true;
         vk12.vulkanMemoryModel = true;
         vk12.vulkanMemoryModelDeviceScope = true;
-
+        
+        
         vk11.multiview = true;
         vk11.shaderDrawParameters = true;
         vk11.variablePointers = true;
         vk11.variablePointersStorageBuffer = true;
         vk11.storageBuffer16BitAccess = true;
+        vk11.uniformAndStorageBuffer16BitAccess = true;
         vk11.storageInputOutput16 = GetVulkanPhysicalDeviceFeatures<vk::PhysicalDeviceVulkan11Features>().storageInputOutput16;
 
         features2.features.vertexPipelineStoresAndAtomics = true;
