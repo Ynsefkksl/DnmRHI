@@ -1294,8 +1294,8 @@ namespace DnmRHI::Vk {
         shader_modules.reserve(desc.shaders.size());
 
         for (const auto &shader : desc.shaders) {
-            const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*shader);
-            const auto shader_byte_code = shader_header->GetShaderByteCode();
+            const auto *shader_header = DnmRHI::GetShaderCodeHeader(*shader);
+            const auto shader_byte_code = shader_header->GetShaderCode();
 
             const auto &shader_module = shader_modules.emplace_back(
                 vk::ShaderModuleCreateFlags{},
@@ -1442,8 +1442,8 @@ namespace DnmRHI::Vk {
         return new GraphicsPipeline(*this, desc, pipeline_or_result.value);
     }
     ResultOr<DnmRHI::ComputePipeline *> Device::ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept {
-        const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*desc.shader);
-        const auto shader_byte_code = shader_header->GetShaderByteCode();
+        const auto *shader_header = DnmRHI::GetShaderCodeHeader(*desc.shader);
+        const auto shader_byte_code = shader_header->GetShaderCode();
 
         const auto shader_module
             = vk::ShaderModuleCreateInfo{}

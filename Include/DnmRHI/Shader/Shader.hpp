@@ -6,12 +6,14 @@ namespace DnmRHI {
     // std::span have some problems
     class Shader {
     public:
+        static constexpr std::align_val_t c_ShaderAlignment = std::align_val_t{4u};
+
         explicit Shader(u8 *byte_code) noexcept
             : m_byte_code(byte_code) {}
 
         ~Shader() noexcept {
             if (m_byte_code)
-                ::operator delete(m_byte_code, std::align_val_t{16});
+                ::operator delete(m_byte_code, c_ShaderAlignment);
         }
 
         Shader(const Shader &) = delete;

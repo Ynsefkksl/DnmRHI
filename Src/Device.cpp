@@ -14,6 +14,9 @@
 #include <DnmRHI/Utility/Counter.hpp>
 #include <DnmRHI/Shader/ByteCodeHeader.hpp>
 #include <DnmRHI/DnmRHIShaderModuleSource.hpp>
+#if defined(DnmRHI_Backend_Vulkan)
+    #include <spirv-tools/libspirv.hpp>
+#endif
 #include <format>
 
 #include <slang/slang.h>
@@ -130,7 +133,7 @@ namespace DnmRHI {
             is_valid = false;
         }
 
-        const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*desc.shader);
+        const auto *shader_header = DnmRHI::GetShaderCodeHeader(*desc.shader);
         if (shader_header->magic != device.ShaderHeaderMagic()) {
             is_valid = false;
         }
@@ -171,7 +174,7 @@ namespace DnmRHI {
                     break;
                 }
 
-                const auto *shader_header = DnmRHI::GetShaderByteCodeHeader(*shader);
+                const auto *shader_header = DnmRHI::GetShaderCodeHeader(*shader);
                 if (shader_header->magic != device.ShaderHeaderMagic()) {
                     is_valid = false;
                     break;
@@ -583,29 +586,55 @@ namespace DnmRHI {
                 return true;
             };
             const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
+
+            // align to Shader::c_ShaderAlignment
+            const auto shader_offset = (header_size + (static_cast<u32>(Shader::c_ShaderAlignment) - 1)) & ~(static_cast<u32>(Shader::c_ShaderAlignment) - 1);
+
             auto *shader_byte_code = static_cast<u8 *>(::operator new(
-                code_blob->getBufferSize() + header_size, 
-                std::align_val_t{16}, 
+                code_blob->getBufferSize() + shader_offset, 
+                Shader::c_ShaderAlignment, 
                 std::nothrow));
 
-            u32 byte_code_size{};
+            u32 shader_size{};
 
             static constexpr auto caps_to_remove = std::array{
                 4435u, //spv::CapabilityStoragePushConstant16
                 4450u, //spv::CapabilityStoragePushConstant8
             };
 
-            // slang puts unnecessary capabilities in the spirv code, which causes validation errors on some devices, so we remove them here
+            // slang puts unnecessary capabilities in the spirv code, some device don't support them, so we remove them here
             strip_unused_caps(static_cast<const u32 *>(code_blob->getBufferPointer()), static_cast<u32>(code_blob->getBufferSize()), 
-                shader_byte_code + header_size, byte_code_size, caps_to_remove);
+                shader_byte_code + shader_offset, shader_size, caps_to_remove);
 
-            // TODO: validate generated code
+            if (GetSettings().shader_debug) {
+                spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_4);
+                    
+                tools.SetMessageConsumer([this](spv_message_level_t level, const char* source,
+                                            const spv_position_t& position, const char* message) {
+                    Message(level == SPV_MSG_FATAL || level == SPV_MSG_INTERNAL_ERROR || level == SPV_MSG_ERROR ? MessageSeverity::eError : MessageSeverity::eWarning, 
+                        MessageCategory::eShaderCompiler, MessageID(~0), std::format("[SPIR-V]  {}: {}", position.index, message));
+                });
 
+                spvtools::ValidatorOptions options;
+                options.SetScalarBlockLayout(true);
+
+                const auto result = tools.Validate(
+                    reinterpret_cast<const u32 *>(shader_byte_code + shader_offset), 
+                    shader_size / sizeof(u32), options);
+
+                if (!result) {
+                    Message(MessageSeverity::eError, MessageCategory::eShaderCompiler, 
+                        MessageID(~0), "SPIR-V validation failed");
+                    return std::unexpected(Result::eCompileError);
+                }
+            }
+            
             Shader shader(shader_byte_code);
 
             auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(shader_byte_code);
             shader_header->magic = ShaderHeaderMagic();
-            shader_header->byte_code_size = byte_code_size;
+            shader_header->shader_offset = shader_offset;
+            shader_header->shader_size = shader_size;
             shader_header->stage = ToSlangShaderStageFlagBits(entry_point_refl->getStage());
             shader_header->entry_point_name_length = entry_point_name_size;
 
@@ -614,21 +643,26 @@ namespace DnmRHI {
         }
         else {
             const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
+
+            // align to Shader::c_ShaderAlignment
+            const auto shader_offset = (header_size + (static_cast<u32>(Shader::c_ShaderAlignment) - 1)) & ~(static_cast<u32>(Shader::c_ShaderAlignment) - 1);
+
             auto *shader_byte_code = static_cast<u8 *>(::operator new(
-                code_blob->getBufferSize() + header_size, 
-                std::align_val_t{16}, 
+                code_blob->getBufferSize() + shader_offset, 
+                Shader::c_ShaderAlignment, 
                 std::nothrow));
     
             Shader shader(shader_byte_code);
     
             auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(shader_byte_code);
             shader_header->magic = ShaderHeaderMagic();
-            shader_header->byte_code_size = code_blob->getBufferSize();
+            shader_header->shader_size = code_blob->getBufferSize();
             shader_header->stage = ToSlangShaderStageFlagBits(entry_point_refl->getStage());
             shader_header->entry_point_name_length = entry_point_name_size;
+            shader_header->shader_offset = shader_offset;
     
             std::memcpy(shader_header->entry_point_name, entry_point_refl->getName(), entry_point_name_size + 1);
-            std::memcpy(shader_byte_code + header_size, code_blob->getBufferPointer(), code_blob->getBufferSize());
+            std::memcpy(shader_byte_code + shader_offset, code_blob->getBufferPointer(), code_blob->getBufferSize());
 
             return shader;
         }
