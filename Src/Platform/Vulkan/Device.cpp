@@ -6,7 +6,6 @@
 #include <DnmRHI/Platform/Vulkan/CommandBuffer.hpp>
 #include <DnmRHI/Platform/Vulkan/Swapchain.hpp>
 #include <DnmRHI/Platform/Vulkan/ImageView.hpp>
-#include <DnmRHI/Platform/Vulkan/CreateHelper.hpp>
 #include <DnmRHI/Shader/ByteCodeHeader.hpp>
 
 #include <slang/slang.h>
