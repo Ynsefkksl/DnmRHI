@@ -14,6 +14,9 @@
 #include <DnmRHI/Utility/Counter.hpp>
 #include <DnmRHI/Shader/ByteCodeHeader.hpp>
 #include <DnmRHI/DnmRHIShaderModuleSource.hpp>
+#if defined(DnmRHI_Backend_Vulkan)
+    #include <spirv-tools/optimizer.hpp>
+#endif
 #include <format>
 
 #include <slang/slang.h>
@@ -530,26 +533,60 @@ namespace DnmRHI {
             }
         }
 
+        if (m_device_info.api == GraphicsApi::eVulkan) {
+#if defined(DnmRHI_Backend_Vulkan)
 
+            std::vector<u32> optimized_binary;
+            {
+                spvtools::Optimizer opt(SPV_ENV_VULKAN_1_4);            
+                
+                opt.RegisterPass(spvtools::CreateTrimCapabilitiesPass());
 
-        const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
-        auto *shader_byte_code = ::operator new(
-            code_blob->getBufferSize() + header_size, 
-            std::align_val_t{16}, 
-            std::nothrow);
+                opt.Run((u32 *)code_blob->getBufferPointer(), code_blob->getBufferSize(), &optimized_binary, nullptr);
+            }
 
-        Shader shader(static_cast<u8 *>(shader_byte_code), code_blob->getBufferSize() + header_size);
+            u32 optimized_binary_size = static_cast<u32>(optimized_binary.size() * sizeof(u32));
+            u8 *optimized_binary_ptr = reinterpret_cast<u8 *>(optimized_binary.data());
 
-        auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(shader_byte_code);
-        shader_header->magic = ShaderHeaderMagic();
-        shader_header->byte_code_size = code_blob->getBufferSize();
-        shader_header->stage = ToSlangShaderStageFlagBits(entry_point_refl->getStage());
-        shader_header->entry_point_name_length = entry_point_name_size;
+            const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
+            auto *shader_byte_code = ::operator new(
+                optimized_binary_size, 
+                std::align_val_t{16}, 
+                std::nothrow);
 
-        std::memcpy(shader_header->entry_point_name, entry_point_refl->getName(), entry_point_name_size + 1);
-        std::memcpy(static_cast<u8 *>(shader_byte_code) + header_size, code_blob->getBufferPointer(), code_blob->getBufferSize());
+            Shader shader(optimized_binary_ptr, optimized_binary_size);
 
-        return shader;
+            auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(shader_byte_code);
+            shader_header->magic = ShaderHeaderMagic();
+            shader_header->byte_code_size = optimized_binary_size;
+            shader_header->stage = ToSlangShaderStageFlagBits(entry_point_refl->getStage());
+            shader_header->entry_point_name_length = entry_point_name_size;
+
+            std::memcpy(shader_header->entry_point_name, entry_point_refl->getName(), entry_point_name_size + 1);
+            std::memcpy(optimized_binary_ptr + header_size, optimized_binary_ptr, optimized_binary_size);
+            return shader;
+#endif
+        }
+        else {
+            const auto header_size = sizeof(ShaderByteCodeHeader) + entry_point_name_size + 1 /* for null terminator*/;
+            auto *shader_byte_code = ::operator new(
+                code_blob->getBufferSize() + header_size, 
+                std::align_val_t{16}, 
+                std::nothrow);
+    
+            Shader shader(static_cast<u8 *>(shader_byte_code), code_blob->getBufferSize() + header_size);
+    
+            auto *shader_header = reinterpret_cast<ShaderByteCodeHeader *>(shader_byte_code);
+            shader_header->magic = ShaderHeaderMagic();
+            shader_header->byte_code_size = code_blob->getBufferSize();
+            shader_header->stage = ToSlangShaderStageFlagBits(entry_point_refl->getStage());
+            shader_header->entry_point_name_length = entry_point_name_size;
+    
+            std::memcpy(shader_header->entry_point_name, entry_point_refl->getName(), entry_point_name_size + 1);
+            std::memcpy(static_cast<u8 *>(shader_byte_code) + header_size, code_blob->getBufferPointer(), code_blob->getBufferSize());
+
+            return shader;
+        }
     }
 
     Result Device::WriteUniformBufferDescriptor(u32 index, DnmRHI::Buffer &buffer, Subresource subresource) noexcept {
