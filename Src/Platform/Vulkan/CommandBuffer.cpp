@@ -178,7 +178,7 @@ namespace DnmRHI::Vk {
                 }
             }
 
-            if (desc.depth_stencil_attachment != nullptr) {
+            if (desc.depth_stencil_attachment.image_view) {
                 vk::PipelineStageFlags2 stage_flags{};
 
                 if (desc.flags.Has(DnmRHI::RenderPassFlagBit::eEarlyDepthStencil)) {
@@ -191,9 +191,9 @@ namespace DnmRHI::Vk {
                     stage_flags |= vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests;
                 }
 
-                const auto *vk_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment->image_view->GetDesc().image);
-                const auto *vk_depth_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment->resolve_image_view->GetDesc().image);
-                const auto *vk_stencil_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment->stencil_resolve_image_view->GetDesc().image);
+                const auto *vk_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.image_view->GetDesc().image);
+                const auto *vk_depth_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image);
+                const auto *vk_stencil_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image);
 
                 const auto curr_depth_image_layout = GetImageLayout(vk_image);
                 const auto curr_stencil_image_layout = GetImageLayout(vk_image, true);
@@ -312,31 +312,31 @@ namespace DnmRHI::Vk {
             );
         }
 
-        if (desc.depth_stencil_attachment != nullptr) {
-            const auto *vk_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment->image_view->GetDesc().image);
-            const auto *vk_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment->resolve_image_view->GetDesc().image);
-            const auto *vk_stencil_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment->stencil_resolve_image_view->GetDesc().image);
+        if (desc.depth_stencil_attachment.image_view) {
+            const auto *vk_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.image_view->GetDesc().image);
+            const auto *vk_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image);
+            const auto *vk_stencil_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image);
 
             depth_attachment = vk::RenderingAttachmentInfo{
-                static_cast<const ImageView *>(desc.depth_stencil_attachment->image_view)->GetImageView(),
+                static_cast<const ImageView *>(desc.depth_stencil_attachment.image_view)->GetImageView(),
                 read_only_depth ? vk_image->c_read_only_attachment_image_layout : vk_image->c_attachment_image_layout,
-                To_Vk(desc.depth_stencil_attachment->resolve_mode),
-                vk_resolve_image ? static_cast<const ImageView *>(desc.depth_stencil_attachment->resolve_image_view)->GetImageView() : vk::ImageView{},
+                To_Vk(desc.depth_stencil_attachment.resolve_mode),
+                vk_resolve_image ? static_cast<const ImageView *>(desc.depth_stencil_attachment.resolve_image_view)->GetImageView() : vk::ImageView{},
                 vk_resolve_image ? vk_resolve_image->c_attachment_image_layout : vk::ImageLayout{},
-                To_Vk(desc.depth_stencil_attachment->load_op),
-                To_Vk(desc.depth_stencil_attachment->store_op),
-                vk::ClearValue{}.setDepthStencil(desc.depth_stencil_attachment->depth_clear_value)
+                To_Vk(desc.depth_stencil_attachment.load_op),
+                To_Vk(desc.depth_stencil_attachment.store_op),
+                vk::ClearValue{}.setDepthStencil(desc.depth_stencil_attachment.depth_clear_value)
             };
 
             stencil_attachment = vk::RenderingAttachmentInfo{
-                static_cast<const ImageView *>(desc.depth_stencil_attachment->image_view)->GetImageView(),
+                static_cast<const ImageView *>(desc.depth_stencil_attachment.image_view)->GetImageView(),
                 read_only_stencil ? vk_image->c_read_only_attachment_image_layout : vk_image->c_attachment_image_layout,
-                To_Vk(desc.depth_stencil_attachment->stencil_resolve_mode),
-                vk_stencil_resolve_image ? static_cast<const ImageView *>(desc.depth_stencil_attachment->stencil_resolve_image_view)->GetImageView() : vk::ImageView{},
+                To_Vk(desc.depth_stencil_attachment.stencil_resolve_mode),
+                vk_stencil_resolve_image ? static_cast<const ImageView *>(desc.depth_stencil_attachment.stencil_resolve_image_view)->GetImageView() : vk::ImageView{},
                 vk_stencil_resolve_image ? vk_stencil_resolve_image->c_attachment_image_layout : vk::ImageLayout{},
-                To_Vk(desc.depth_stencil_attachment->stencil_load_op),
-                To_Vk(desc.depth_stencil_attachment->stencil_store_op),
-                vk::ClearValue{}.setDepthStencil(desc.depth_stencil_attachment->stencil_clear_value)
+                To_Vk(desc.depth_stencil_attachment.stencil_load_op),
+                To_Vk(desc.depth_stencil_attachment.stencil_store_op),
+                vk::ClearValue{}.setDepthStencil(desc.depth_stencil_attachment.stencil_clear_value)
             };
         }
 
@@ -351,8 +351,8 @@ namespace DnmRHI::Vk {
                 mipmap = desc.attachments[0].image_view->GetDesc().subresource.base_mipmap;
             }
             else {
-                extent = desc.depth_stencil_attachment->image_view->GetDesc().image->GetDesc().extent;
-                mipmap = desc.depth_stencil_attachment->image_view->GetDesc().subresource.base_mipmap;
+                extent = desc.depth_stencil_attachment.image_view->GetDesc().image->GetDesc().extent;
+                mipmap = desc.depth_stencil_attachment.image_view->GetDesc().subresource.base_mipmap;
             }
 
             render_area = vk::Rect2D{
@@ -370,8 +370,8 @@ namespace DnmRHI::Vk {
                 0,
                 static_cast<uint32_t>(desc.attachments.size()),
                 color_attachments.data(),
-                desc.depth_stencil_attachment->image_view ? &depth_attachment : nullptr,
-                desc.depth_stencil_attachment->image_view ? &stencil_attachment : nullptr
+                desc.depth_stencil_attachment.image_view ? &depth_attachment : nullptr,
+                desc.depth_stencil_attachment.image_view ? &stencil_attachment : nullptr
             }
         );
         return Result::eSuccess;
@@ -553,7 +553,7 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
     
-    Result CommandBuffer::IBindIndexBuffer(DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept {
+    Result CommandBuffer::IBindIndexBuffer(const DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept {
         c_command_buffer.bindIndexBuffer(   
             static_cast<const Buffer &>(buffer).GetBuffer(),
             offset,
@@ -561,11 +561,11 @@ namespace DnmRHI::Vk {
         );
         return Result::eSuccess;
     }
-    Result CommandBuffer::IBindPipeline(DnmRHI::GraphicsPipeline &pipeline) noexcept {
+    Result CommandBuffer::IBindPipeline(const DnmRHI::GraphicsPipeline &pipeline) noexcept {
         c_command_buffer.bindPipeline(vk::PipelineBindPoint::eGraphics, static_cast<const Vk::GraphicsPipeline &>(pipeline).GetPipeline());
         return Result::eSuccess;
     }
-    Result CommandBuffer::IPrepareForPresent(SyncInfo before_sync, DnmRHI::Image &swapchain_image) noexcept {
+    Result CommandBuffer::IPrepareForPresent(SyncInfo before_sync, const DnmRHI::Image &swapchain_image) noexcept {
         const auto *vk_image_ptr = static_cast<const Vk::Image *>(&swapchain_image);
         if (!m_image_layouts.contains(vk_image_ptr)) return Result::eSuccess;
 
@@ -591,7 +591,7 @@ namespace DnmRHI::Vk {
         );
         return Result::eSuccess;
     }
-    Result CommandBuffer::IDispatchIndirect(DnmRHI::Buffer &buffer, u32 offset) noexcept {
+    Result CommandBuffer::IDispatchIndirect(const DnmRHI::Buffer &buffer, u32 offset) noexcept {
         c_command_buffer.dispatchIndirect(
             static_cast<const Buffer &>(buffer).GetBuffer(),
             offset
@@ -599,7 +599,7 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
 
-    Result CommandBuffer::IBeginConditionalRendering(DnmRHI::Buffer &buffer, u32 offset, bool is_inverted) noexcept {
+    Result CommandBuffer::IBeginConditionalRendering(const DnmRHI::Buffer &buffer, u32 offset, bool is_inverted) noexcept {
         c_command_buffer.beginConditionalRenderingEXT(
             vk::ConditionalRenderingBeginInfoEXT{}
                 .setBuffer(static_cast<const Buffer &>(buffer).GetBuffer())
@@ -617,7 +617,7 @@ namespace DnmRHI::Vk {
         GetVkDevice.GetDescriptorManager()->PushConstants(c_command_buffer, data, size, offset);
         return Result::eSuccess;
     }
-    Result CommandBuffer::IBindPipeline(DnmRHI::ComputePipeline &pipeline) noexcept {
+    Result CommandBuffer::IBindPipeline(const DnmRHI::ComputePipeline &pipeline) noexcept {
         c_command_buffer.bindPipeline(vk::PipelineBindPoint::eCompute, static_cast<const Vk::ComputePipeline &>(pipeline).GetPipeline());
         return Result::eSuccess;
     }
@@ -855,7 +855,7 @@ namespace DnmRHI::Vk {
             m_image_barriers.emplace_back(
                 Sync{},
                 To_Vk(desc.access_flags),
-                static_cast<Vk::Image *>(desc.image),
+                static_cast<const Vk::Image *>(desc.image),
                 ImageSubresource{}.SetLayerCount(0).SetMipmapCount(0),
                 vk_image.IsSwapchainImage() ? vk::ImageLayout::ePresentSrcKHR : vk::ImageLayout::eUndefined,
                 vk_image.c_default_layout

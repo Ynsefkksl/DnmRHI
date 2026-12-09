@@ -287,7 +287,7 @@ namespace DnmRHI::Vk {
             );
     }
 
-    vk::Result DescriptorManagerBuffer::WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource) const noexcept {
+    vk::Result DescriptorManagerBuffer::WriteUniformBufferDescriptor(u32 index, const Buffer &buffer, BufferSubresource subresource) const noexcept {
         const auto descriptor_buffer_info
             = vk::DescriptorAddressInfoEXT{}
                 .setAddress(buffer.GetDeviceAddress() + subresource.offset)
@@ -298,7 +298,7 @@ namespace DnmRHI::Vk {
         return vk::Result::eSuccess;
     }
 
-    vk::Result DescriptorManagerBuffer::WriteSampledImageDescriptor(u32 index, ImageView &image_view) const noexcept {
+    vk::Result DescriptorManagerBuffer::WriteSampledImageDescriptor(u32 index, const ImageView &image_view) const noexcept {
         const auto descriptor_image_info
             = vk::DescriptorImageInfo{}
                 .setImageLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_default_layout)
@@ -309,7 +309,7 @@ namespace DnmRHI::Vk {
         return vk::Result::eSuccess;
     }
 
-    vk::Result DescriptorManagerBuffer::WriteStorageImageDescriptor(u32 index, ImageView &image_view) const noexcept {
+    vk::Result DescriptorManagerBuffer::WriteStorageImageDescriptor(u32 index, const ImageView &image_view) const noexcept {
         const auto descriptor_image_info
             = vk::DescriptorImageInfo{}
                 .setImageLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_default_layout)
@@ -396,7 +396,7 @@ namespace DnmRHI::Vk {
         return new DescriptorManagerHeap(device, resource_buffer, sampler_buffer, manager_info);
     }
 
-    vk::Result DescriptorManagerHeap::WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource) const noexcept {
+    vk::Result DescriptorManagerHeap::WriteUniformBufferDescriptor(u32 index, const Buffer &buffer, BufferSubresource subresource) const noexcept {
         const auto device_adress_range
             = vk::DeviceAddressRangeEXT{}
                 .setAddress(buffer.GetDeviceAddress() + subresource.offset)
@@ -417,7 +417,7 @@ namespace DnmRHI::Vk {
         return vk::Result::eSuccess;
     }
 
-    vk::Result DescriptorManagerHeap::WriteSampledImageDescriptor(u32 index, ImageView &image_view) const noexcept {
+    vk::Result DescriptorManagerHeap::WriteSampledImageDescriptor(u32 index, const ImageView &image_view) const noexcept {
         const auto image_info
             = vk::ImageDescriptorInfoEXT{}
                 .setLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_default_layout)
@@ -437,7 +437,7 @@ namespace DnmRHI::Vk {
                 c_resource_dst_size}});
     }
 
-    vk::Result DescriptorManagerHeap::WriteStorageImageDescriptor(u32 index, ImageView &image_view) const noexcept {
+    vk::Result DescriptorManagerHeap::WriteStorageImageDescriptor(u32 index, const ImageView &image_view) const noexcept {
         const auto image_info
             = vk::ImageDescriptorInfoEXT{}
                 .setLayout(static_cast<const Vk::Image &>(*image_view.GetDesc().image).c_default_layout)

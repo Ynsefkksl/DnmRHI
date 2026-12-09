@@ -37,9 +37,9 @@ namespace DnmRHI::Vk {
             c_sampler_buffer_address(sampler_buffer.device_address) {}
         virtual ~DescriptorManager() noexcept;
         
-        virtual vk::Result WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource) const noexcept = 0;
-        virtual vk::Result WriteSampledImageDescriptor(u32 index, ImageView &image) const noexcept = 0;
-        virtual vk::Result WriteStorageImageDescriptor(u32 index, ImageView &image) const noexcept = 0;
+        virtual vk::Result WriteUniformBufferDescriptor(u32 index, const Buffer &buffer, BufferSubresource subresource) const noexcept = 0;
+        virtual vk::Result WriteSampledImageDescriptor(u32 index, const ImageView &image) const noexcept = 0;
+        virtual vk::Result WriteStorageImageDescriptor(u32 index, const ImageView &image) const noexcept = 0;
         virtual vk::Result WriteSamplerDescriptor(u32 index, const SamplerDesc &sampler) const noexcept = 0;
 
         [[nodiscard]] virtual vk::PipelineLayout GetPipelineLayout() const noexcept = 0;
@@ -73,9 +73,9 @@ namespace DnmRHI::Vk {
 
         virtual ~DescriptorManagerBuffer() noexcept;
 
-        virtual vk::Result WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource) const noexcept override;
-        virtual vk::Result WriteSampledImageDescriptor(u32 index, ImageView &image) const noexcept override;
-        virtual vk::Result WriteStorageImageDescriptor(u32 index, ImageView &image) const noexcept override;
+        virtual vk::Result WriteUniformBufferDescriptor(u32 index, const Buffer &buffer, BufferSubresource subresource) const noexcept override;
+        virtual vk::Result WriteSampledImageDescriptor(u32 index, const ImageView &image) const noexcept override;
+        virtual vk::Result WriteStorageImageDescriptor(u32 index, const ImageView &image) const noexcept override;
         virtual vk::Result WriteSamplerDescriptor(u32 index, const SamplerDesc &sampler) const noexcept override;
 
         [[nodiscard]] virtual vk::PipelineLayout GetPipelineLayout() const noexcept override { return c_pipeline_layout; }
@@ -104,9 +104,9 @@ namespace DnmRHI::Vk {
 
         virtual ~DescriptorManagerHeap() noexcept = default;
 
-        virtual vk::Result WriteUniformBufferDescriptor(u32 index, Buffer &buffer, BufferSubresource subresource) const noexcept override;
-        virtual vk::Result WriteSampledImageDescriptor(u32 index, ImageView &image) const noexcept override;
-        virtual vk::Result WriteStorageImageDescriptor(u32 index, ImageView &image) const noexcept override;
+        virtual vk::Result WriteUniformBufferDescriptor(u32 index, const Buffer &buffer, BufferSubresource subresource) const noexcept override;
+        virtual vk::Result WriteSampledImageDescriptor(u32 index, const ImageView &image) const noexcept override;
+        virtual vk::Result WriteStorageImageDescriptor(u32 index, const ImageView &image) const noexcept override;
         virtual vk::Result WriteSamplerDescriptor(u32 index, const SamplerDesc &sampler) const noexcept override;
 
         [[nodiscard]] virtual vk::PipelineLayout GetPipelineLayout() const noexcept override { return {}; }

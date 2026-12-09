@@ -36,20 +36,20 @@ namespace DnmRHI::Vk {
         virtual Result IBlitImage(const BlitImageDesc &desc) noexcept override;
         virtual Result IResolveImage(const ResolveImageDesc &desc) noexcept override;
         
-        virtual Result IBindIndexBuffer(DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept override;
-        virtual Result IBindPipeline(DnmRHI::GraphicsPipeline &pipeline) noexcept override;
-        virtual Result IPrepareForPresent(SyncInfo before_sync, DnmRHI::Image &swapchain_image) noexcept override;
+        virtual Result IBindIndexBuffer(const DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept override;
+        virtual Result IBindPipeline(const DnmRHI::GraphicsPipeline &pipeline) noexcept override;
+        virtual Result IPrepareForPresent(SyncInfo before_sync, const DnmRHI::Image &swapchain_image) noexcept override;
         // General Queue Commands
         
         // Compute Queue Commands
         virtual Result IDispatch(u32 x, u32 y, u32 z) noexcept override;
-        virtual Result IDispatchIndirect(DnmRHI::Buffer &buffer, u32 offset) noexcept override;
+        virtual Result IDispatchIndirect(const DnmRHI::Buffer &buffer, u32 offset) noexcept override;
 
-        virtual Result IBeginConditionalRendering(DnmRHI::Buffer &buffer, u32 offset, bool is_inverted) noexcept override;
+        virtual Result IBeginConditionalRendering(const DnmRHI::Buffer &buffer, u32 offset, bool is_inverted) noexcept override;
         virtual Result IEndConditionalRendering() noexcept override;
 
         virtual Result IPushConstant(const void *data, u32 size, u32 offset) noexcept override;
-        virtual Result IBindPipeline(DnmRHI::ComputePipeline &pipeline) noexcept override;
+        virtual Result IBindPipeline(const DnmRHI::ComputePipeline &pipeline) noexcept override;
         // Compute Queue Commands
 
         // Copy Queue Commands

@@ -86,18 +86,18 @@ namespace DnmRHI::Vk {
         virtual Result IInit() noexcept override;
         virtual Result IWaitIdle() noexcept override;
 
-        [[nodiscard]] virtual ResultOr<DnmRHI::Buffer *> ICreateBuffer(const BufferDesc &desc) noexcept override;
-        [[nodiscard]] virtual ResultOr<DnmRHI::Image *> ICreateImage(const ImageDesc &desc) noexcept override;
-        [[nodiscard]] virtual ResultOr<DnmRHI::CommandBuffer *> ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept override;
-        [[nodiscard]] virtual ResultOr<DnmRHI::GraphicsPipeline *> ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept override;
-        [[nodiscard]] virtual ResultOr<DnmRHI::ComputePipeline *> ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept override;
-        [[nodiscard]] virtual ResultOr<DnmRHI::Semaphore *> ICreateSemaphore(const SemaphoreDesc &desc) noexcept override;
+        [[nodiscard]] virtual ResultOr<const DnmRHI::Buffer *> ICreateBuffer(const BufferDesc &desc) noexcept override;
+        [[nodiscard]] virtual ResultOr<const DnmRHI::Image *> ICreateImage(const ImageDesc &desc) noexcept override;
+        [[nodiscard]] virtual ResultOr<const DnmRHI::CommandBuffer *> ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept override;
+        [[nodiscard]] virtual ResultOr<const DnmRHI::GraphicsPipeline *> ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept override;
+        [[nodiscard]] virtual ResultOr<const DnmRHI::ComputePipeline *> ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept override;
+        [[nodiscard]] virtual ResultOr<const DnmRHI::Semaphore *> ICreateSemaphore(const SemaphoreDesc &desc) noexcept override;
         [[nodiscard]] virtual ResultOr<DnmRHI::Swapchain *> ICreateSwapchain(const SwapchainDesc &desc) noexcept override;
-        [[nodiscard]] virtual ResultOr<DnmRHI::ImageView *> ICreateImageView(const ImageViewDesc &desc) noexcept override;
+        [[nodiscard]] virtual ResultOr<const DnmRHI::ImageView *> ICreateImageView(const ImageViewDesc &desc) noexcept override;
 
-        virtual Result IWriteUniformBufferDescriptor(u32 index, DnmRHI::Buffer &buffer, BufferSubresource subresource) noexcept override;
-        virtual Result IWriteSampledImageDescriptor(u32 index, DnmRHI::ImageView &image_view) noexcept override;
-        virtual Result IWriteStorageImageDescriptor(u32 index, DnmRHI::ImageView &image) noexcept override;
+        virtual Result IWriteUniformBufferDescriptor(u32 index, const DnmRHI::Buffer &buffer, BufferSubresource subresource) noexcept override;
+        virtual Result IWriteSampledImageDescriptor(u32 index, const DnmRHI::ImageView &image_view) noexcept override;
+        virtual Result IWriteStorageImageDescriptor(u32 index, const DnmRHI::ImageView &image) noexcept override;
         virtual Result IWriteSamplerDescriptor(u32 index, const SamplerDesc &sampler) noexcept override;
 
         virtual Result ISubmitCommandBuffer(const CommandBufferSubmitDesc &desc) noexcept override;

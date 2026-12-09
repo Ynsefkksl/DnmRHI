@@ -99,11 +99,11 @@ namespace DnmRHI {
     using RenderPassFlags = Flags<RenderPassFlagBit>;
 
     struct InitImageDesc {
-        Image *image;
+        const Image *image;
         // keep minimal
         SyncInfo access_flags;
 
-        constexpr auto &SetImage(Image &image) noexcept { this->image = &image; return *this; }
+        constexpr auto &SetImage(const Image *image) noexcept { this->image = image; return *this; }
         constexpr auto &SetSyncInfo(SyncInfo access_flags) noexcept { this->access_flags = access_flags; return *this; }
     };
 
@@ -121,15 +121,15 @@ namespace DnmRHI {
     };
 
     struct ColorAttachment {
-        ImageView *image_view;
-        ImageView *resolve_image_view;
+        const ImageView *image_view;
+        const ImageView *resolve_image_view;
         ResolveModeFlagBit resolve_mode;
         AttachmentLoadOp load_op;
         AttachmentStoreOp store_op;
         std::array<u32, 4> clear_value;
 
-        constexpr auto &SetImageView(ImageView *image_view) noexcept { this->image_view = image_view; return *this; }
-        constexpr auto &SetResolveImageView(ImageView *image_view) noexcept { this->resolve_image_view = image_view; return *this; }
+        constexpr auto &SetImageView(const ImageView *image_view) noexcept { this->image_view = image_view; return *this; }
+        constexpr auto &SetResolveImageView(const ImageView *image_view) noexcept { this->resolve_image_view = image_view; return *this; }
         constexpr auto &SetResolveMode(ResolveModeFlagBit mode) noexcept { this->resolve_mode = mode; return *this; }
         constexpr auto &SetLoadOp(AttachmentLoadOp op) noexcept { this->load_op = op; return *this; }
         constexpr auto &SetStoreOp(AttachmentStoreOp op) noexcept { this->store_op = op; return *this; }
@@ -137,9 +137,9 @@ namespace DnmRHI {
     };
 
     struct DepthStencilAttachment {
-        ImageView *image_view;
-        ImageView *resolve_image_view;
-        ImageView *stencil_resolve_image_view;
+        const ImageView *image_view;
+        const ImageView *resolve_image_view;
+        const ImageView *stencil_resolve_image_view;
         ResolveModeFlagBit resolve_mode;
         ResolveModeFlagBit stencil_resolve_mode;
         AttachmentLoadOp load_op;
@@ -149,9 +149,9 @@ namespace DnmRHI {
         float depth_clear_value;
         u8 stencil_clear_value;
         
-        constexpr auto &SetImageView(ImageView *image_view) noexcept { this->image_view = image_view; return *this; }
-        constexpr auto &SetResolveImageView(ImageView *image_view) noexcept { this->resolve_image_view = image_view; return *this; }
-        constexpr auto &SetStencilResolveImageView(ImageView *image_view) noexcept { this->stencil_resolve_image_view = image_view; return *this; }
+        constexpr auto &SetImageView(const ImageView *image_view) noexcept { this->image_view = image_view; return *this; }
+        constexpr auto &SetResolveImageView(const ImageView *image_view) noexcept { this->resolve_image_view = image_view; return *this; }
+        constexpr auto &SetStencilResolveImageView(const ImageView *image_view) noexcept { this->stencil_resolve_image_view = image_view; return *this; }
         constexpr auto &SetResolveMode(ResolveModeFlagBit mode) noexcept { this->resolve_mode = mode; return *this; }
         constexpr auto &SetStencilResolveMode(ResolveModeFlagBit mode) noexcept { this->stencil_resolve_mode = mode; return *this; }
         constexpr auto &SetLoadOp(AttachmentLoadOp op) noexcept { this->load_op = op; return *this; }
@@ -164,13 +164,13 @@ namespace DnmRHI {
 
     struct RenderPassDesc {
         std::span<const ColorAttachment> attachments;
-        DepthStencilAttachment *depth_stencil_attachment;
+        DepthStencilAttachment depth_stencil_attachment;
         u32 layer_count = 1;
         RenderPassFlags flags;
 
         constexpr auto &SetAttachments(std::span<const ColorAttachment> attachments) noexcept { this->attachments = attachments; return *this; }
         constexpr auto &SetAttachments(std::initializer_list<const ColorAttachment> attachments) noexcept { this->attachments = attachments; return *this; }
-        constexpr auto &SetDepthStencilAttachment(DepthStencilAttachment *attachment) noexcept { this->depth_stencil_attachment = attachment; return *this; }
+        constexpr auto &SetDepthStencilAttachment(const DepthStencilAttachment &attachment) noexcept { this->depth_stencil_attachment = attachment; return *this; }
         constexpr auto &SetLayerCount(u32 count) noexcept { this->layer_count = count; return *this; }
         constexpr auto &SetFlags(RenderPassFlags flags) noexcept { this->flags = flags; return *this; }
     };
@@ -204,15 +204,15 @@ namespace DnmRHI {
     };
 
     struct DrawIndirectDesc {
-        Buffer *indirect_buffer;
-        Buffer *count_buffer; // optional
+        const Buffer *indirect_buffer;
+        const Buffer *count_buffer; // optional
         u32 indirect_offset;
         u32 count_offset; // optional
         u32 command_stride;
         u32 max_draw_or_draw_count; // if count_buffer is null, this is the max draw count
 
-        constexpr auto &SetIndirectBuffer(Buffer *buffer) noexcept { indirect_buffer = buffer; return *this; }
-        constexpr auto &SetCountBuffer(Buffer *buffer) noexcept { count_buffer = buffer; return *this; }
+        constexpr auto &SetIndirectBuffer(const Buffer *buffer) noexcept { indirect_buffer = buffer; return *this; }
+        constexpr auto &SetCountBuffer(const Buffer *buffer) noexcept { count_buffer = buffer; return *this; }
         constexpr auto &SetIndirectOffset(u32 offset) noexcept { indirect_offset = offset; return *this; }
         constexpr auto &SetCountOffset(u32 offset) noexcept { count_offset = offset; return *this; }
         constexpr auto &SetCommandStride(u32 stride) noexcept { command_stride = stride; return *this; }
@@ -220,16 +220,16 @@ namespace DnmRHI {
     };
 
     struct BlitImageDesc {
-        Image *src_image;
-        Image *dst_image;
+        const Image *src_image;
+        const Image *dst_image;
         ImageSubresourceLayers src_subresource;
         ImageSubresourceLayers dst_subresource;
         std::array<Offset3D, 2> src_offset;
         std::array<Offset3D, 2> dst_offset;
         FilterType filter;
 
-        constexpr auto &SetSrcImage(Image *image) noexcept { src_image = image; return *this; }
-        constexpr auto &SetDstImage(Image *image) noexcept { dst_image = image; return *this; }
+        constexpr auto &SetSrcImage(const Image *image) noexcept { src_image = image; return *this; }
+        constexpr auto &SetDstImage(const Image *image) noexcept { dst_image = image; return *this; }
         constexpr auto &SetSrcSubresourceLayers(ImageSubresourceLayers subresource) noexcept { src_subresource = subresource; return *this; }
         constexpr auto &SetDstSubresourceLayers(ImageSubresourceLayers subresource) noexcept { dst_subresource = subresource; return *this; }
         constexpr auto &SetSrcOffset(std::array<Offset3D, 2> offset) noexcept { src_offset = offset; return *this; }
@@ -238,30 +238,30 @@ namespace DnmRHI {
     };
 
     struct BufferCopyDesc {
-        Buffer *src_buffer;
-        Buffer *dst_buffer;
+        const Buffer *src_buffer;
+        const Buffer *dst_buffer;
         u32 src_offset;
         u32 dst_offset;
         u32 size;
 
-        constexpr auto &SetSrcBuffer(Buffer *buffer) noexcept { src_buffer = buffer; return *this; }
-        constexpr auto &SetDstBuffer(Buffer *buffer) noexcept { dst_buffer = buffer; return *this; }
+        constexpr auto &SetSrcBuffer(const Buffer *buffer) noexcept { src_buffer = buffer; return *this; }
+        constexpr auto &SetDstBuffer(const Buffer *buffer) noexcept { dst_buffer = buffer; return *this; }
         constexpr auto &SetSrcOffset(u32 offset) noexcept { src_offset = offset; return *this; }
         constexpr auto &SetDstOffset(u32 offset) noexcept { dst_offset = offset; return *this; }
         constexpr auto &SetSize(u32 size) noexcept { this->size = size; return *this; }
     };
 
     struct ImageCopyDesc {
-        Image *src_image;
-        Image *dst_image;
+        const Image *src_image;
+        const Image *dst_image;
         ImageSubresourceLayers src_subresource;
         ImageSubresourceLayers dst_subresource;
         Offset3D src_offset;
         Offset3D dst_offset;
         Extent3D extent;
 
-        constexpr auto &SetSrcImage(Image *image) noexcept { src_image = image; return *this; }
-        constexpr auto &SetDstImage(Image *image) noexcept { dst_image = image; return *this; }
+        constexpr auto &SetSrcImage(const Image *image) noexcept { src_image = image; return *this; }
+        constexpr auto &SetDstImage(const Image *image) noexcept { dst_image = image; return *this; }
         constexpr auto &SetSrcSubresourceLayers(ImageSubresourceLayers subresource) noexcept { src_subresource = subresource; return *this; }
         constexpr auto &SetDstSubresourceLayers(ImageSubresourceLayers subresource) noexcept { dst_subresource = subresource; return *this; }
         constexpr auto &SetSrcOffset(Offset3D offset) noexcept { src_offset = offset; return *this; }
@@ -270,15 +270,15 @@ namespace DnmRHI {
     };
 
     struct BufferImageCopyDesc {
-        Buffer *buffer;
-        Image *image;
+        const Buffer *buffer;
+        const Image *image;
         Offset3D image_offset;
         Extent3D extent;
         u32 buffer_offset;
         ImageSubresourceLayers subresource;
 
-        constexpr auto &SetBuffer(Buffer *buffer) noexcept { this->buffer = buffer; return *this; }
-        constexpr auto &SetImage(Image *image) noexcept { this->image = image; return *this; }
+        constexpr auto &SetBuffer(const Buffer *buffer) noexcept { this->buffer = buffer; return *this; }
+        constexpr auto &SetImage(const Image *image) noexcept { this->image = image; return *this; }
         constexpr auto &SetImageOffset(Offset3D offset) noexcept { image_offset = offset; return *this; }
         constexpr auto &SetExtent(Extent3D extent) noexcept { this->extent = extent; return *this; }
         constexpr auto &SetBufferOffset(u32 offset) noexcept { buffer_offset = offset; return *this; }   
@@ -286,8 +286,8 @@ namespace DnmRHI {
     };
 
     struct ResolveImageDesc {
-        Image *src_image;
-        Image *dst_image;
+        const Image *src_image;
+        const Image *dst_image;
         ImageSubresourceLayers src_subresource;
         ImageSubresourceLayers dst_subresource;
         Offset3D src_offset;
@@ -295,8 +295,8 @@ namespace DnmRHI {
         Extent3D extent;
         ResolveModeFlagBit resolve_mode;
 
-        constexpr auto &SetSrcImage(Image *image) noexcept { this->src_image = image; return *this; }
-        constexpr auto &SetDstImage(Image *image) noexcept { this->dst_image = image; return *this; }
+        constexpr auto &SetSrcImage(const Image *image) noexcept { this->src_image = image; return *this; }
+        constexpr auto &SetDstImage(const Image *image) noexcept { this->dst_image = image; return *this; }
         constexpr auto &SetSrcSubresourceLayers(ImageSubresourceLayers subresource) noexcept { this->src_subresource = subresource; return *this; }
         constexpr auto &SetDstSubresourceLayers(ImageSubresourceLayers subresource) noexcept { this->dst_subresource = subresource; return *this; }
         constexpr auto &SetSrcOffset(Offset3D offset) noexcept { this->src_offset = offset; return *this; }
@@ -403,20 +403,20 @@ namespace DnmRHI {
         virtual Result IBlitImage(const BlitImageDesc &desc) noexcept = 0;
         virtual Result IResolveImage(const ResolveImageDesc &desc) noexcept = 0;
         
-        virtual Result IBindIndexBuffer(DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept = 0;
-        virtual Result IBindPipeline(DnmRHI::GraphicsPipeline &pipeline) noexcept = 0;
-        virtual Result IPrepareForPresent(SyncInfo before_sync, DnmRHI::Image &swapchain_image) noexcept = 0;
+        virtual Result IBindIndexBuffer(const DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept = 0;
+        virtual Result IBindPipeline(const DnmRHI::GraphicsPipeline &pipeline) noexcept = 0;
+        virtual Result IPrepareForPresent(SyncInfo before_sync, const DnmRHI::Image &swapchain_image) noexcept = 0;
         // General Queue Commands
         
         // Compute Queue Commands
         virtual Result IDispatch(u32 x, u32 y, u32 z) noexcept = 0;
-        virtual Result IDispatchIndirect(DnmRHI::Buffer &buffer, u32 offset) noexcept = 0;
+        virtual Result IDispatchIndirect(const DnmRHI::Buffer &buffer, u32 offset) noexcept = 0;
 
-        virtual Result IBeginConditionalRendering(DnmRHI::Buffer &buffer, u32 offset, bool is_inverted) noexcept = 0;
+        virtual Result IBeginConditionalRendering(const DnmRHI::Buffer &buffer, u32 offset, bool is_inverted) noexcept = 0;
         virtual Result IEndConditionalRendering() noexcept = 0;
 
         virtual Result IPushConstant(const void *data, u32 size, u32 offset) noexcept = 0;
-        virtual Result IBindPipeline(DnmRHI::ComputePipeline &pipeline) noexcept = 0;
+        virtual Result IBindPipeline(const DnmRHI::ComputePipeline &pipeline) noexcept = 0;
         // Compute Queue Commands
 
         // Copy Queue Commands

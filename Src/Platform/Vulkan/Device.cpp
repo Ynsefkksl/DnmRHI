@@ -1150,7 +1150,7 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
 
-    ResultOr<DnmRHI::Buffer *> Device::ICreateBuffer(const BufferDesc &desc) noexcept {
+    ResultOr<const DnmRHI::Buffer *> Device::ICreateBuffer(const BufferDesc &desc) noexcept {
         vk::BufferUsageFlags usage_flags{};
 
         if (desc.flags.Has(BufferFlagBit::eConditional))
@@ -1210,7 +1210,7 @@ namespace DnmRHI::Vk {
 
         return new Buffer(*this, desc, buffer, alloc, mapped_ptr, device_address);
     }
-    ResultOr<DnmRHI::Image *> Device::ICreateImage(const ImageDesc &desc) noexcept {
+    ResultOr<const DnmRHI::Image *> Device::ICreateImage(const ImageDesc &desc) noexcept {
         VmaAllocationCreateInfo alloc_create_info{};
         alloc_create_info.usage = VMA_MEMORY_USAGE_AUTO;
 
@@ -1254,7 +1254,7 @@ namespace DnmRHI::Vk {
 
         return new Image(*this, desc, image, allocation);
     }
-    ResultOr<DnmRHI::CommandBuffer *> Device::ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept {
+    ResultOr<const DnmRHI::CommandBuffer *> Device::ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept {
         const auto cmd_pool_or_result = GetDevice().createCommandPool(
             vk::CommandPoolCreateInfo(
                 vk::CommandPoolCreateFlagBits{}, 
@@ -1287,7 +1287,7 @@ namespace DnmRHI::Vk {
 
         return new CommandBuffer(*this, desc, command_pool, command_buffer);
     }
-    ResultOr<DnmRHI::GraphicsPipeline *> Device::ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept {
+    ResultOr<const DnmRHI::GraphicsPipeline *> Device::ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept {
         std::vector<vk::ShaderModuleCreateInfo> shader_modules;
         std::vector<vk::PipelineShaderStageCreateInfo> shader_stages;
         shader_stages.reserve(desc.shaders.size());
@@ -1441,7 +1441,7 @@ namespace DnmRHI::Vk {
 
         return new GraphicsPipeline(*this, desc, pipeline_or_result.value);
     }
-    ResultOr<DnmRHI::ComputePipeline *> Device::ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept {
+    ResultOr<const DnmRHI::ComputePipeline *> Device::ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept {
         const auto *shader_header = DnmRHI::GetShaderCodeHeader(*desc.shader);
         const auto shader_byte_code = shader_header->GetShaderCode();
 
@@ -1484,7 +1484,7 @@ namespace DnmRHI::Vk {
 
         return new ComputePipeline(*this, desc, pipeline_or_result.value);
     }
-    ResultOr<DnmRHI::Semaphore *> Device::ICreateSemaphore(const SemaphoreDesc &desc) noexcept {
+    ResultOr<const DnmRHI::Semaphore *> Device::ICreateSemaphore(const SemaphoreDesc &desc) noexcept {
         const auto type_info 
             = vk::SemaphoreTypeCreateInfo{}
                 .setInitialValue(desc.initial_value)
@@ -1561,7 +1561,7 @@ namespace DnmRHI::Vk {
         return new Swapchain(*this, desc, surface_or_result.value);
     }
 
-    ResultOr<DnmRHI::ImageView *> Device::ICreateImageView(const ImageViewDesc &desc) noexcept {
+    ResultOr<const DnmRHI::ImageView *> Device::ICreateImageView(const ImageViewDesc &desc) noexcept {
         const auto image_view_create_info = vk::ImageViewCreateInfo{}
                     .setImage(static_cast<Vk::Image *>(desc.image)->GetImage())
                     .setViewType(To_Vk(desc.type))
@@ -1592,8 +1592,8 @@ namespace DnmRHI::Vk {
         return new Vk::ImageView(*this, desc, image_view_create_info, image_view);
     }
 
-    Result Device::IWriteUniformBufferDescriptor(u32 index, DnmRHI::Buffer &buffer, BufferSubresource subresource) noexcept {
-        const auto result = m_descriptor_manager->WriteUniformBufferDescriptor(index, static_cast<Vk::Buffer &>(buffer), subresource);
+    Result Device::IWriteUniformBufferDescriptor(u32 index, const DnmRHI::Buffer &buffer, BufferSubresource subresource) noexcept {
+        const auto result = m_descriptor_manager->WriteUniformBufferDescriptor(index, static_cast<const Vk::Buffer &>(buffer), subresource);
         if (result != vk::Result::eSuccess) {
             Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to write uniform buffer descriptor, vk::Result: {}", vk::to_string(result)));
@@ -1601,8 +1601,8 @@ namespace DnmRHI::Vk {
         return Vk_To(result);
     }
 
-    Result Device::IWriteSampledImageDescriptor(u32 index, DnmRHI::ImageView &image_view) noexcept {
-        const auto result = m_descriptor_manager->WriteSampledImageDescriptor(index, static_cast<Vk::ImageView &>(image_view));
+    Result Device::IWriteSampledImageDescriptor(u32 index, const DnmRHI::ImageView &image_view) noexcept {
+        const auto result = m_descriptor_manager->WriteSampledImageDescriptor(index, static_cast<const Vk::ImageView &>(image_view));
         if (result != vk::Result::eSuccess) {
             Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to write sampled image descriptor, vk::Result: {}", vk::to_string(result)));
@@ -1610,8 +1610,8 @@ namespace DnmRHI::Vk {
         return Vk_To(result);    
     }
 
-    Result Device::IWriteStorageImageDescriptor(u32 index, DnmRHI::ImageView &image_view) noexcept {
-        const auto result = m_descriptor_manager->WriteStorageImageDescriptor(index, static_cast<Vk::ImageView &>(image_view));
+    Result Device::IWriteStorageImageDescriptor(u32 index, const DnmRHI::ImageView &image_view) noexcept {
+        const auto result = m_descriptor_manager->WriteStorageImageDescriptor(index, static_cast<const Vk::ImageView &>(image_view));
         if (result != vk::Result::eSuccess) {
             Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
                 std::format("Failed to write storage image descriptor, vk::Result: {}", vk::to_string(result)));
