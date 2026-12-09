@@ -1254,7 +1254,7 @@ namespace DnmRHI::Vk {
 
         return new Image(*this, desc, image, allocation);
     }
-    ResultOr<const DnmRHI::CommandBuffer *> Device::ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept {
+    ResultOr<DnmRHI::CommandBuffer *> Device::ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept {
         const auto cmd_pool_or_result = GetDevice().createCommandPool(
             vk::CommandPoolCreateInfo(
                 vk::CommandPoolCreateFlagBits{}, 

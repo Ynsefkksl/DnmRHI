@@ -386,7 +386,7 @@ namespace DnmRHI {
         return ICreateImage(desc);
     }
 
-    ResultOr<const CommandBuffer *> Device::CreateCommandBuffer(const CommandBufferDesc &desc) noexcept {
+    ResultOr<CommandBuffer *> Device::CreateCommandBuffer(const CommandBufferDesc &desc) noexcept {
         if (GetSettings().rhi_validation) {
             if (!CheckDesc(*this, desc))
                 return std::unexpected(Result::eInvalidParameter);

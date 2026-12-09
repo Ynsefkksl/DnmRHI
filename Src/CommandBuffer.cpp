@@ -238,7 +238,7 @@ namespace DnmRHI {
 
         return IBindIndexBuffer(buffer, offset, index_type);
     }
-    Result CommandBuffer::BindPipeline(GraphicsPipeline &pipeline) noexcept {
+    Result CommandBuffer::BindPipeline(const GraphicsPipeline &pipeline) noexcept {
         if (GetDevice().GetSettings().rhi_validation) {
             if (!m_open) {
                 return Result::eInvalidUsage;
@@ -253,7 +253,7 @@ namespace DnmRHI {
         return IBindPipeline(pipeline);
     }
 
-    Result CommandBuffer::PrepareForPresent(SyncInfo before_sync, Image &swapchain_image) noexcept {
+    Result CommandBuffer::PrepareForPresent(SyncInfo before_sync, const Image &swapchain_image) noexcept {
         if (GetDevice().GetSettings().rhi_validation) {
             if (!m_open) {
                 return Result::eInvalidUsage;
@@ -362,7 +362,7 @@ namespace DnmRHI {
 
         return IPushConstant(data, size, offset);
     }
-    Result CommandBuffer::BindPipeline(ComputePipeline &pipeline) noexcept {
+    Result CommandBuffer::BindPipeline(const ComputePipeline &pipeline) noexcept {
         if (GetDevice().GetSettings().rhi_validation) {
             if (!m_open) {
                 return Result::eInvalidUsage;

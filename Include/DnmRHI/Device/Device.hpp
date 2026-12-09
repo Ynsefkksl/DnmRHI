@@ -146,7 +146,7 @@ namespace DnmRHI {
 
         [[nodiscard]] ResultOr<const Buffer *> CreateBuffer(const BufferDesc &desc) noexcept;
         [[nodiscard]] ResultOr<const Image *> CreateImage(const ImageDesc &desc) noexcept;
-        [[nodiscard]] ResultOr<const CommandBuffer *> CreateCommandBuffer(const CommandBufferDesc &desc) noexcept;
+        [[nodiscard]] ResultOr<CommandBuffer *> CreateCommandBuffer(const CommandBufferDesc &desc) noexcept;
         [[nodiscard]] ResultOr<const GraphicsPipeline *> CreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept;
         [[nodiscard]] ResultOr<const ComputePipeline *> CreateComputePipeline(const ComputePipelineDesc &desc) noexcept;
         [[nodiscard]] ResultOr<const Semaphore *> CreateSemaphore(const SemaphoreDesc &desc) noexcept;
@@ -180,7 +180,7 @@ namespace DnmRHI {
 
         [[nodiscard]] virtual ResultOr<const DnmRHI::Buffer *> ICreateBuffer(const BufferDesc &desc) noexcept = 0;
         [[nodiscard]] virtual ResultOr<const DnmRHI::Image *> ICreateImage(const ImageDesc &desc) noexcept = 0;
-        [[nodiscard]] virtual ResultOr<const DnmRHI::CommandBuffer *> ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept = 0;
+        [[nodiscard]] virtual ResultOr<DnmRHI::CommandBuffer *> ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept = 0;
         [[nodiscard]] virtual ResultOr<const DnmRHI::GraphicsPipeline *> ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept = 0;
         [[nodiscard]] virtual ResultOr<const DnmRHI::ComputePipeline *> ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept = 0;
         [[nodiscard]] virtual ResultOr<const DnmRHI::Semaphore *> ICreateSemaphore(const SemaphoreDesc &desc) noexcept = 0;

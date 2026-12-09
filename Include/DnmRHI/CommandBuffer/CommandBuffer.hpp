@@ -146,7 +146,7 @@ namespace DnmRHI {
         AttachmentLoadOp stencil_load_op;
         AttachmentStoreOp store_op;
         AttachmentStoreOp stencil_store_op;
-        float depth_clear_value;
+        f32 depth_clear_value;
         u8 stencil_clear_value;
         
         constexpr auto &SetImageView(const ImageView *image_view) noexcept { this->image_view = image_view; return *this; }
@@ -333,9 +333,9 @@ namespace DnmRHI {
         Result ResolveImage(const ResolveImageDesc &desc) noexcept;
 
         Result BindIndexBuffer(Buffer &buffer, u64 offset, IndexType index_type) noexcept;
-        Result BindPipeline(GraphicsPipeline &pipeline) noexcept;
+        Result BindPipeline(const GraphicsPipeline &pipeline) noexcept;
 
-        Result PrepareForPresent(SyncInfo before_sync, Image &swapchain_image) noexcept;
+        Result PrepareForPresent(SyncInfo before_sync, const Image &swapchain_image) noexcept;
 
         Result DispatchMesh(u32 x, u32 y, u32 z) noexcept;
         Result DispatchMeshIndirect(const DrawIndirectDesc &desc) noexcept;
@@ -352,7 +352,7 @@ namespace DnmRHI {
             return PushConstant(&data, sizeof(PureType<decltype(data)>), offset);
         }
         Result PushConstant(const void *data, u32 size, u32 offset) noexcept;
-        Result BindPipeline(ComputePipeline &pipeline) noexcept;
+        Result BindPipeline(const ComputePipeline &pipeline) noexcept;
         // Compute Queue Commands
 
         // Copy Queue Commands
@@ -439,8 +439,8 @@ namespace DnmRHI {
         bool m_in_condition{};
         bool m_in_debug_marker{};
 
-        DnmRHI::ComputePipeline *m_bound_compute_pipeline{};
-        DnmRHI::GraphicsPipeline *m_bound_graphics_pipeline{};
+        const DnmRHI::ComputePipeline *m_bound_compute_pipeline{};
+        const DnmRHI::GraphicsPipeline *m_bound_graphics_pipeline{};
     };
 }
 

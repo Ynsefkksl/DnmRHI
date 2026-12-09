@@ -88,7 +88,7 @@ namespace DnmRHI::Vk {
 
         [[nodiscard]] virtual ResultOr<const DnmRHI::Buffer *> ICreateBuffer(const BufferDesc &desc) noexcept override;
         [[nodiscard]] virtual ResultOr<const DnmRHI::Image *> ICreateImage(const ImageDesc &desc) noexcept override;
-        [[nodiscard]] virtual ResultOr<const DnmRHI::CommandBuffer *> ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept override;
+        [[nodiscard]] virtual ResultOr<DnmRHI::CommandBuffer *> ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept override;
         [[nodiscard]] virtual ResultOr<const DnmRHI::GraphicsPipeline *> ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept override;
         [[nodiscard]] virtual ResultOr<const DnmRHI::ComputePipeline *> ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept override;
         [[nodiscard]] virtual ResultOr<const DnmRHI::Semaphore *> ICreateSemaphore(const SemaphoreDesc &desc) noexcept override;
