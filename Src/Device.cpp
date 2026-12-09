@@ -368,7 +368,7 @@ namespace DnmRHI {
         return IWaitIdle();
     }
 
-    ResultOr<const Buffer *> Device::CreateBuffer(const BufferDesc &desc) noexcept {
+    ResultOr<Buffer *> Device::CreateBuffer(const BufferDesc &desc) noexcept {
         if (GetSettings().rhi_validation) {
             if (!CheckDesc(*this, desc))
                 return std::unexpected(Result::eInvalidParameter);
@@ -377,7 +377,7 @@ namespace DnmRHI {
         return ICreateBuffer(desc);
     }
 
-    ResultOr<const Image *> Device::CreateImage(const ImageDesc &desc) noexcept {
+    ResultOr<Image *> Device::CreateImage(const ImageDesc &desc) noexcept {
         if (GetSettings().rhi_validation) {
             if (!CheckDesc(*this, desc))
                 return std::unexpected(Result::eInvalidParameter);
@@ -394,21 +394,21 @@ namespace DnmRHI {
         return ICreateCommandBuffer(desc);
     }
 
-    ResultOr<const GraphicsPipeline *> Device::CreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept {
+    ResultOr<GraphicsPipeline *> Device::CreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept {
         if (!CheckDesc(*this, desc))
             return std::unexpected(Result::eInvalidParameter);
 
         return ICreateGraphicsPipeline(desc);
     }
 
-    ResultOr<const ComputePipeline *> Device::CreateComputePipeline(const ComputePipelineDesc &desc) noexcept {
+    ResultOr<ComputePipeline *> Device::CreateComputePipeline(const ComputePipelineDesc &desc) noexcept {
         if (!CheckDesc(*this, desc))
             return std::unexpected(Result::eInvalidParameter);
 
         return ICreateComputePipeline(desc);
     }
 
-    ResultOr<const Semaphore *> Device::CreateSemaphore(const SemaphoreDesc &desc) noexcept {
+    ResultOr<Semaphore *> Device::CreateSemaphore(const SemaphoreDesc &desc) noexcept {
         if (GetSettings().rhi_validation) {
             if (!CheckDesc(*this, desc))
                 return std::unexpected(Result::eInvalidParameter);
@@ -424,7 +424,7 @@ namespace DnmRHI {
         return ICreateSwapchain(desc);
     }
 
-    ResultOr<const ImageView *> Device::CreateImageView(const ImageViewDesc &desc) noexcept {
+    ResultOr<ImageView *> Device::CreateImageView(const ImageViewDesc &desc) noexcept {
         ImageViewDesc desc_copy{desc};
         if (GetSettings().rhi_validation) {
             if (!CheckDesc(*this, desc_copy))

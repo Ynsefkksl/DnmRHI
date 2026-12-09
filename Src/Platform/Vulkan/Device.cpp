@@ -1150,7 +1150,7 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
 
-    ResultOr<const DnmRHI::Buffer *> Device::ICreateBuffer(const BufferDesc &desc) noexcept {
+    ResultOr<DnmRHI::Buffer *> Device::ICreateBuffer(const BufferDesc &desc) noexcept {
         vk::BufferUsageFlags usage_flags{};
 
         if (desc.flags.Has(BufferFlagBit::eConditional))
@@ -1210,7 +1210,7 @@ namespace DnmRHI::Vk {
 
         return new Buffer(*this, desc, buffer, alloc, mapped_ptr, device_address);
     }
-    ResultOr<const DnmRHI::Image *> Device::ICreateImage(const ImageDesc &desc) noexcept {
+    ResultOr<DnmRHI::Image *> Device::ICreateImage(const ImageDesc &desc) noexcept {
         VmaAllocationCreateInfo alloc_create_info{};
         alloc_create_info.usage = VMA_MEMORY_USAGE_AUTO;
 
@@ -1287,7 +1287,7 @@ namespace DnmRHI::Vk {
 
         return new CommandBuffer(*this, desc, command_pool, command_buffer);
     }
-    ResultOr<const DnmRHI::GraphicsPipeline *> Device::ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept {
+    ResultOr<DnmRHI::GraphicsPipeline *> Device::ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept {
         std::vector<vk::ShaderModuleCreateInfo> shader_modules;
         std::vector<vk::PipelineShaderStageCreateInfo> shader_stages;
         shader_stages.reserve(desc.shaders.size());
@@ -1441,7 +1441,7 @@ namespace DnmRHI::Vk {
 
         return new GraphicsPipeline(*this, desc, pipeline_or_result.value);
     }
-    ResultOr<const DnmRHI::ComputePipeline *> Device::ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept {
+    ResultOr<DnmRHI::ComputePipeline *> Device::ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept {
         const auto *shader_header = DnmRHI::GetShaderCodeHeader(*desc.shader);
         const auto shader_byte_code = shader_header->GetShaderCode();
 
@@ -1484,7 +1484,7 @@ namespace DnmRHI::Vk {
 
         return new ComputePipeline(*this, desc, pipeline_or_result.value);
     }
-    ResultOr<const DnmRHI::Semaphore *> Device::ICreateSemaphore(const SemaphoreDesc &desc) noexcept {
+    ResultOr<DnmRHI::Semaphore *> Device::ICreateSemaphore(const SemaphoreDesc &desc) noexcept {
         const auto type_info 
             = vk::SemaphoreTypeCreateInfo{}
                 .setInitialValue(desc.initial_value)
@@ -1561,9 +1561,9 @@ namespace DnmRHI::Vk {
         return new Swapchain(*this, desc, surface_or_result.value);
     }
 
-    ResultOr<const DnmRHI::ImageView *> Device::ICreateImageView(const ImageViewDesc &desc) noexcept {
+    ResultOr<DnmRHI::ImageView *> Device::ICreateImageView(const ImageViewDesc &desc) noexcept {
         const auto image_view_create_info = vk::ImageViewCreateInfo{}
-                    .setImage(static_cast<Vk::Image *>(desc.image)->GetImage())
+                    .setImage(static_cast<const Vk::Image *>(desc.image)->GetImage())
                     .setViewType(To_Vk(desc.type))
                     .setFormat(To_Vk(desc.image->GetDesc().format))
                     .setSubresourceRange(

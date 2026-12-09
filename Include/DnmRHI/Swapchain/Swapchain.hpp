@@ -13,7 +13,7 @@ namespace DnmRHI {
         Result Recreate(const SwapchainSettings &settings) noexcept;
         [[nodiscard]] ResultOr<u32> AcquireNextImage() noexcept;
 
-        [[nodiscard]] auto GetImages() const noexcept { return std::span(m_images); }
+        [[nodiscard]] auto GetImages() const noexcept { return std::span<const Image *const>(m_images); }
         [[nodiscard]] const auto &GetDesc() const noexcept { return c_desc; }
     protected:
         virtual SwapchainCapabilities IGetCapabilities() const noexcept = 0;

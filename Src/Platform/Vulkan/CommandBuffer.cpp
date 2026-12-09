@@ -134,8 +134,8 @@ namespace DnmRHI::Vk {
 
         if (!GetVkDeviceFeatures.unified_image_layouts) {
             for (const auto &attachment : desc.attachments) {
-                const auto *vk_image = static_cast<Vk::Image *>(attachment.image_view->GetDesc().image);
-                const auto *vk_resolve_image = static_cast<Vk::Image *>(attachment.resolve_image_view->GetDesc().image);
+                const auto *vk_image = static_cast<const Vk::Image *>(attachment.image_view->GetDesc().image);
+                const auto *vk_resolve_image = static_cast<const Vk::Image *>(attachment.resolve_image_view->GetDesc().image);
 
                 const auto image_layout = GetImageLayout(attachment.image_view->GetDesc().image);
                 const auto resolve_image_layout = GetImageLayout(attachment.resolve_image_view->GetDesc().image);
@@ -191,9 +191,9 @@ namespace DnmRHI::Vk {
                     stage_flags |= vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests;
                 }
 
-                const auto *vk_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.image_view->GetDesc().image);
-                const auto *vk_depth_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image);
-                const auto *vk_stencil_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image);
+                const auto *vk_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.image_view->GetDesc().image);
+                const auto *vk_depth_resolve_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image);
+                const auto *vk_stencil_resolve_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image);
 
                 const auto curr_depth_image_layout = GetImageLayout(vk_image);
                 const auto curr_stencil_image_layout = GetImageLayout(vk_image, true);
@@ -293,8 +293,8 @@ namespace DnmRHI::Vk {
         vk::RenderingAttachmentInfo stencil_attachment;
 
         for (const auto i : Counter(desc.attachments.size())) {
-            const auto *vk_image = static_cast<Vk::Image *>(desc.attachments[i].image_view->GetDesc().image);
-            const auto *vk_resolve_image = static_cast<Vk::Image *>(desc.attachments[i].resolve_image_view->GetDesc().image);
+            const auto *vk_image = static_cast<const Vk::Image *>(desc.attachments[i].image_view->GetDesc().image);
+            const auto *vk_resolve_image = static_cast<const Vk::Image *>(desc.attachments[i].resolve_image_view->GetDesc().image);
 
             color_attachments[i] = vk::RenderingAttachmentInfo(
                 static_cast<const ImageView *>(desc.attachments[i].image_view)->GetImageView(),
@@ -313,9 +313,9 @@ namespace DnmRHI::Vk {
         }
 
         if (desc.depth_stencil_attachment.image_view) {
-            const auto *vk_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.image_view->GetDesc().image);
-            const auto *vk_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image);
-            const auto *vk_stencil_resolve_image = static_cast<Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image);
+            const auto *vk_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.image_view->GetDesc().image);
+            const auto *vk_resolve_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image);
+            const auto *vk_stencil_resolve_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image);
 
             depth_attachment = vk::RenderingAttachmentInfo{
                 static_cast<const ImageView *>(desc.depth_stencil_attachment.image_view)->GetImageView(),

@@ -44,7 +44,7 @@ namespace DnmRHI {
         const Semaphore *semaphore;
         u64 value;
 
-        constexpr auto &SetSemaphore(Semaphore &semaphore) noexcept { this->semaphore = &semaphore; return *this; }
+        constexpr auto &SetSemaphore(const Semaphore *semaphore) noexcept { this->semaphore = semaphore; return *this; }
         constexpr auto &SetValue(u64 value) noexcept { this->value = value; return *this; }
     };
 
@@ -144,14 +144,14 @@ namespace DnmRHI {
         Result Init() noexcept;
         Result WaitIdle() noexcept;
 
-        [[nodiscard]] ResultOr<const Buffer *> CreateBuffer(const BufferDesc &desc) noexcept;
-        [[nodiscard]] ResultOr<const Image *> CreateImage(const ImageDesc &desc) noexcept;
+        [[nodiscard]] ResultOr<Buffer *> CreateBuffer(const BufferDesc &desc) noexcept;
+        [[nodiscard]] ResultOr<Image *> CreateImage(const ImageDesc &desc) noexcept;
         [[nodiscard]] ResultOr<CommandBuffer *> CreateCommandBuffer(const CommandBufferDesc &desc) noexcept;
-        [[nodiscard]] ResultOr<const GraphicsPipeline *> CreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept;
-        [[nodiscard]] ResultOr<const ComputePipeline *> CreateComputePipeline(const ComputePipelineDesc &desc) noexcept;
-        [[nodiscard]] ResultOr<const Semaphore *> CreateSemaphore(const SemaphoreDesc &desc) noexcept;
+        [[nodiscard]] ResultOr<GraphicsPipeline *> CreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept;
+        [[nodiscard]] ResultOr<ComputePipeline *> CreateComputePipeline(const ComputePipelineDesc &desc) noexcept;
+        [[nodiscard]] ResultOr<Semaphore *> CreateSemaphore(const SemaphoreDesc &desc) noexcept;
         [[nodiscard]] ResultOr<Swapchain *> CreateSwapchain(const SwapchainDesc &desc) noexcept;
-        [[nodiscard]] ResultOr<const ImageView *> CreateImageView(const ImageViewDesc &desc) noexcept;
+        [[nodiscard]] ResultOr<ImageView *> CreateImageView(const ImageViewDesc &desc) noexcept;
 
         [[nodiscard]] ResultOr<Shader> CompileShader(const ShaderDesc &desc) noexcept;
 
@@ -178,14 +178,14 @@ namespace DnmRHI {
         virtual Result IInit() noexcept = 0;
         virtual Result IWaitIdle() noexcept = 0;
 
-        [[nodiscard]] virtual ResultOr<const DnmRHI::Buffer *> ICreateBuffer(const BufferDesc &desc) noexcept = 0;
-        [[nodiscard]] virtual ResultOr<const DnmRHI::Image *> ICreateImage(const ImageDesc &desc) noexcept = 0;
+        [[nodiscard]] virtual ResultOr<DnmRHI::Buffer *> ICreateBuffer(const BufferDesc &desc) noexcept = 0;
+        [[nodiscard]] virtual ResultOr<DnmRHI::Image *> ICreateImage(const ImageDesc &desc) noexcept = 0;
         [[nodiscard]] virtual ResultOr<DnmRHI::CommandBuffer *> ICreateCommandBuffer(const CommandBufferDesc &desc) noexcept = 0;
-        [[nodiscard]] virtual ResultOr<const DnmRHI::GraphicsPipeline *> ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept = 0;
-        [[nodiscard]] virtual ResultOr<const DnmRHI::ComputePipeline *> ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept = 0;
-        [[nodiscard]] virtual ResultOr<const DnmRHI::Semaphore *> ICreateSemaphore(const SemaphoreDesc &desc) noexcept = 0;
+        [[nodiscard]] virtual ResultOr<DnmRHI::GraphicsPipeline *> ICreateGraphicsPipeline(const GraphicsPipelineDesc &desc) noexcept = 0;
+        [[nodiscard]] virtual ResultOr<DnmRHI::ComputePipeline *> ICreateComputePipeline(const ComputePipelineDesc &desc) noexcept = 0;
+        [[nodiscard]] virtual ResultOr<DnmRHI::Semaphore *> ICreateSemaphore(const SemaphoreDesc &desc) noexcept = 0;
         [[nodiscard]] virtual ResultOr<DnmRHI::Swapchain *> ICreateSwapchain(const SwapchainDesc &desc) noexcept = 0;
-        [[nodiscard]] virtual ResultOr<const DnmRHI::ImageView *> ICreateImageView(const ImageViewDesc &desc) noexcept = 0;
+        [[nodiscard]] virtual ResultOr<DnmRHI::ImageView *> ICreateImageView(const ImageViewDesc &desc) noexcept = 0;
         
         virtual Result IWriteUniformBufferDescriptor(u32 index, const DnmRHI::Buffer &buffer, BufferSubresource subresource) noexcept = 0;
         virtual Result IWriteSampledImageDescriptor(u32 index, const DnmRHI::ImageView &image_view) noexcept = 0;
