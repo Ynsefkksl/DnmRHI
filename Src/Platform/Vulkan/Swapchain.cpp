@@ -20,7 +20,7 @@ namespace DnmRHI::Vk {
     SwapchainCapabilities Swapchain::IGetCapabilities() const noexcept {
         const auto surface_capabilities = GetVkDevice.GetPhysicalDevice().getSurfaceCapabilitiesKHR(m_surface).value;
         const auto surface_formats = GetVkDevice.GetPhysicalDevice().getSurfaceFormatsKHR(m_surface).value;
-        const auto surface_present_modes = GetVkDevice.GetPhysicalDevice().getSurfacePresentModesKHR().value;
+        const auto surface_present_modes = GetVkDevice.GetPhysicalDevice().getSurfacePresentModesKHR(m_surface).value;
 
         SwapchainCapabilities capabilities{};
         capabilities.min_image_count = surface_capabilities.minImageCount;
@@ -30,7 +30,6 @@ namespace DnmRHI::Vk {
 
         for (const auto mode : surface_present_modes)
             capabilities.supported_vsync |= Vk_To(mode);
-
 
         const auto get_desired = [] (auto &&desired_list, auto &&search_list) noexcept -> auto {
             for (const auto &desired_value : desired_list)

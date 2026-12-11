@@ -4,6 +4,7 @@
 #include <DnmRHI/Platform/Vulkan/DescriptorManager.hpp>
 #include <DnmRHI/Platform/Vulkan/Semaphore.hpp>
 #include <DnmRHI/Platform/Vulkan/CommandBuffer.hpp>
+#include <DnmRHI/Common/FormatInfo.hpp>
 #include <DnmRHI/Platform/Vulkan/Swapchain.hpp>
 #include <DnmRHI/Platform/Vulkan/ImageView.hpp>
 #include <DnmRHI/Shader/ByteCodeHeader.hpp>
@@ -1168,11 +1169,33 @@ namespace DnmRHI::Vk {
         if (desc.flags.Has(BufferFlagBit::eCopyDst))
             usage_flags |= vk::BufferUsageFlagBits::eTransferDst;
 
+        u32 family_indices[3]{};
+        u32 family_count{1};
+        family_indices[0] = m_queue_families[static_cast<u32>(QueueType::eGeneral)];
+        family_indices[1] = m_queue_families[static_cast<u32>(QueueType::eCompute)];
+        family_indices[2] = m_queue_families[static_cast<u32>(QueueType::eCopy)];
+
+        const b8 compute_queue_has_own_family = m_queue_families[static_cast<u32>(QueueType::eCompute)] != m_queue_families[static_cast<u32>(QueueType::eGeneral)];
+        const b8 copy_queue_has_own_family = m_queue_families[static_cast<u32>(QueueType::eCopy)] != m_queue_families[static_cast<u32>(QueueType::eGeneral)]
+            && m_queue_families[static_cast<u32>(QueueType::eCopy)] != m_queue_families[static_cast<u32>(QueueType::eCompute)];
+            
+        if (compute_queue_has_own_family)
+            ++family_count;
+
+        if (copy_queue_has_own_family)
+            ++family_count;
+
+        // i dont seen yet any case when compute queue has own family but copy queue not, so this is just for safety
+        if (!compute_queue_has_own_family && copy_queue_has_own_family)
+            family_indices[1] = family_indices[2];
+
         const auto create_info
             = vk::BufferCreateInfo{}
                 .setSize(desc.size)
                 .setUsage(usage_flags)
                 .setSharingMode(vk::SharingMode::eConcurrent)
+                .setPQueueFamilyIndices(family_indices)
+                .setQueueFamilyIndexCount(family_count)
                 ;
 
         VmaAllocationCreateInfo alloc_create_info{};
@@ -1218,12 +1241,25 @@ namespace DnmRHI::Vk {
         if ((desc.type == DnmRHI::ImageType::e2D) && (desc.extent.depth % 6) == 0) flags |= vk::ImageCreateFlagBits::eCubeCompatible;
         if (desc.type == DnmRHI::ImageType::e3D) flags |= vk::ImageCreateFlagBits::e2DArrayCompatible;
 
-        std::set<u32> queue_families_set;
-        if (desc.flags.Has(DnmRHI::ImageFlagBit::eGeneralQueue)) queue_families_set.emplace(GetGeneralQueueFamilyIndex());
-        if (desc.flags.Has(DnmRHI::ImageFlagBit::eComputeQueue)) queue_families_set.emplace(GetComputeQueueFamilyIndex());
-        if (desc.flags.Has(DnmRHI::ImageFlagBit::eCopyQueue)) queue_families_set.emplace(GetCopyQueueFamilyIndex());
+        u32 family_indices[3]{};
+        u32 family_count{1};
+        family_indices[0] = m_queue_families[static_cast<u32>(QueueType::eGeneral)];
+        family_indices[1] = m_queue_families[static_cast<u32>(QueueType::eCompute)];
+        family_indices[2] = m_queue_families[static_cast<u32>(QueueType::eCopy)];
 
-        std::vector<u32> queue_families(queue_families_set.begin(), queue_families_set.end());
+        const b8 compute_queue_has_own_family = m_queue_families[static_cast<u32>(QueueType::eCompute)] != m_queue_families[static_cast<u32>(QueueType::eGeneral)];
+        const b8 copy_queue_has_own_family = m_queue_families[static_cast<u32>(QueueType::eCopy)] != m_queue_families[static_cast<u32>(QueueType::eGeneral)]
+            && m_queue_families[static_cast<u32>(QueueType::eCopy)] != m_queue_families[static_cast<u32>(QueueType::eCompute)];
+            
+        if (compute_queue_has_own_family)
+            ++family_count;
+
+        if (copy_queue_has_own_family)
+            ++family_count;
+
+        // i dont seen yet any case when compute queue has own family but copy queue not, so this is just for safety
+        if (!compute_queue_has_own_family && copy_queue_has_own_family)
+            family_indices[1] = family_indices[2];
 
         const auto image_create_info
             = vk::ImageCreateInfo{}
@@ -1236,8 +1272,9 @@ namespace DnmRHI::Vk {
                 .setSamples(static_cast<vk::SampleCountFlagBits>(desc.sample_count))
                 .setTiling(vk::ImageTiling::eOptimal)
                 .setUsage(To_Vk(desc.flags, IsColorFormat(desc.format)))
-                .setSharingMode((queue_families_set.size() > 1) ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive)
-                .setQueueFamilyIndices(queue_families)
+                .setSharingMode((family_count > 1) ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive)
+                .setPQueueFamilyIndices(family_indices)
+                .setQueueFamilyIndexCount(family_count)
                 ;
 
         vk::Image image{};
@@ -1410,7 +1447,7 @@ namespace DnmRHI::Vk {
             = vk::PipelineRenderingCreateInfo{}
                 .setColorAttachmentFormats(attachments_formats)
                 .setDepthAttachmentFormat(To_Vk(desc.depth_stencil_state.attachment_format))
-                .setStencilAttachmentFormat(To_Vk(desc.depth_stencil_state.attachment_format))
+                .setStencilAttachmentFormat(IsDepthStencilFormat(desc.depth_stencil_state.attachment_format) ? To_Vk(desc.depth_stencil_state.attachment_format) : vk::Format::eUndefined)
                 .setPNext(&create_flags_2)
                 ;
 
@@ -1716,7 +1753,7 @@ namespace DnmRHI::Vk {
     }
 
     Result Device::IPresent(const PresentDesc &desc) noexcept {
-        auto &swapchain = reinterpret_cast<Vk::Swapchain &>(*desc.swapchain);
+        const auto &swapchain = static_cast<const Vk::Swapchain &>(*desc.swapchain);
         const auto vk_image_index = swapchain.GetVkImageIndex();
         const auto vk_swapchain = swapchain.GetSwapchain();
 

@@ -127,6 +127,8 @@ namespace DnmRHI::Vk {
             c_copy_src_image_layout{Utility::SelectCopySrcLayout(desc.flags, GetVkDeviceFeatures.unified_image_layouts)},
             c_copy_dst_image_layout{Utility::SelectCopyDstLayout(desc.flags, GetVkDeviceFeatures.unified_image_layouts)},
             c_variable_rate_shading_layout{Utility::SelectVariableRateShadingLayout(desc.flags, GetVkDeviceFeatures.unified_image_layouts)},
+            c_swapchain(swapchain),
+            c_SwapchainImageIndex(swapchain_image_index),
             m_image(image),
             m_allocation(nullptr) {}
         virtual ~Image() noexcept override { 

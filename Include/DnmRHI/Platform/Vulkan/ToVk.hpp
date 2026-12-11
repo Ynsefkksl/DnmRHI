@@ -601,4 +601,11 @@ namespace DnmRHI::Vk {
             default: return Format::eUndefined;
         }
     }
+
+    // TODO: move to somewhere else
+    [[nodiscard]] constexpr auto FormatToVkAspect(Format format) noexcept {
+        if (IsDepthFormat(format)) return AspectFlags(AspectFlagBit::eDepth);
+        if (IsDepthStencilFormat(format)) return AspectFlagBit::eDepth | AspectFlagBit::eStencil;
+        return AspectFlags(AspectFlagBit::eColor);
+    }
 }

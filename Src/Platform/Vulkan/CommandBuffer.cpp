@@ -60,6 +60,10 @@ namespace DnmRHI::Vk {
 
     Result CommandBuffer::IBegin(bool one_time_submit) noexcept {
         // TODO: handle result
+        if (GetVkDevice.GetDevice().resetCommandPool(c_command_pool) != vk::Result::eSuccess) 
+            return Result::eUnknown;
+
+        // TODO: handle result
         if (c_command_buffer.begin(
             vk::CommandBufferBeginInfo{}
                 .setFlags(one_time_submit ? vk::CommandBufferUsageFlagBits::eOneTimeSubmit : vk::CommandBufferUsageFlagBits{})
@@ -135,10 +139,10 @@ namespace DnmRHI::Vk {
         if (!GetVkDeviceFeatures.unified_image_layouts) {
             for (const auto &attachment : desc.attachments) {
                 const auto *vk_image = static_cast<const Vk::Image *>(attachment.image_view->GetDesc().image);
-                const auto *vk_resolve_image = static_cast<const Vk::Image *>(attachment.resolve_image_view->GetDesc().image);
+                const auto *vk_resolve_image = attachment.resolve_image_view ? static_cast<const Vk::Image *>(attachment.resolve_image_view->GetDesc().image) : nullptr;
 
                 const auto image_layout = GetImageLayout(attachment.image_view->GetDesc().image);
-                const auto resolve_image_layout = GetImageLayout(attachment.resolve_image_view->GetDesc().image);
+                const auto resolve_image_layout = attachment.resolve_image_view ? GetImageLayout(attachment.resolve_image_view->GetDesc().image) : vk::ImageLayout::eUndefined;
 
                 if (image_layout != vk_image->c_attachment_image_layout) {
                     m_image_barriers.emplace_back(
@@ -192,13 +196,13 @@ namespace DnmRHI::Vk {
                 }
 
                 const auto *vk_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.image_view->GetDesc().image);
-                const auto *vk_depth_resolve_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image);
-                const auto *vk_stencil_resolve_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image);
+                const auto *vk_depth_resolve_image = desc.depth_stencil_attachment.resolve_image_view ? static_cast<const Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image) : nullptr;
+                const auto *vk_stencil_resolve_image = desc.depth_stencil_attachment.stencil_resolve_image_view ? static_cast<const Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image) : nullptr;
 
                 const auto curr_depth_image_layout = GetImageLayout(vk_image);
                 const auto curr_stencil_image_layout = GetImageLayout(vk_image, true);
-                const auto curr_depth_resolve_image_layout = GetImageLayout(vk_depth_resolve_image);
-                const auto curr_stencil_resolve_image_layout = GetImageLayout(vk_stencil_resolve_image, true);
+                const auto curr_depth_resolve_image_layout = vk_depth_resolve_image ? GetImageLayout(vk_depth_resolve_image) : vk::ImageLayout::eUndefined;
+                const auto curr_stencil_resolve_image_layout = vk_stencil_resolve_image ? GetImageLayout(vk_stencil_resolve_image, true) : vk::ImageLayout::eUndefined;
 
                 const auto depth_image_layout = read_only_depth ? vk_image->c_read_only_attachment_image_layout : vk_image->c_attachment_image_layout;
                 const auto stencil_image_layout = read_only_stencil ? vk_image->c_read_only_attachment_image_layout : vk_image->c_attachment_image_layout;
@@ -243,46 +247,48 @@ namespace DnmRHI::Vk {
                     );
                     SetImageLayout(vk_image, stencil_image_layout, true);
                 }
-                if (curr_depth_resolve_image_layout != vk_depth_resolve_image->c_attachment_image_layout) {
-                    m_image_barriers.emplace_back(
-                            //TODO:
-                            Sync{}, 
-                            Sync{
-                                stage_flags,
-                                vk::AccessFlagBits2::eDepthStencilAttachmentWrite
-                            },
-                            vk_depth_resolve_image,
-                            ImageSubresource{}
-                                .SetAspectFlags(DnmRHI::AspectFlagBit::eDepth)
-                                .SetBaseLayer(0)
-                                .SetBaseMipmap(0)
-                                .SetLayerCount(vk_depth_resolve_image->GetDesc().type == ImageType::e2D ? vk_depth_resolve_image->GetDesc().extent.depth : 1)
-                                .SetMipmapCount(vk_depth_resolve_image->GetDesc().mipmap_count),
-                            curr_depth_resolve_image_layout,
-                            vk_depth_resolve_image->c_attachment_image_layout
-                    );
-                    SetImageLayout(vk_depth_resolve_image, vk_depth_resolve_image->c_attachment_image_layout);
-                }
-                if (curr_stencil_resolve_image_layout != vk_stencil_resolve_image->c_attachment_image_layout) {
-                    m_image_barriers.emplace_back(
-                            //TODO:
-                            Sync{}, 
-                            Sync{
-                                stage_flags, 
-                                vk::AccessFlagBits2::eDepthStencilAttachmentWrite
-                            },
-                            vk_stencil_resolve_image,
-                            ImageSubresource{}
-                                .SetAspectFlags(DnmRHI::AspectFlagBit::eStencil)
-                                .SetBaseLayer(0)
-                                .SetBaseMipmap(0)
-                                .SetLayerCount(vk_stencil_resolve_image->GetDesc().type == ImageType::e2D ? vk_stencil_resolve_image->GetDesc().extent.depth : 1)
-                                .SetMipmapCount(vk_stencil_resolve_image->GetDesc().mipmap_count),
-                            curr_stencil_image_layout,
-                            vk_stencil_resolve_image->c_attachment_image_layout
-                    );
-                    SetImageLayout(vk_stencil_resolve_image, vk_stencil_resolve_image->c_attachment_image_layout, true);
-                }
+                if (vk_depth_resolve_image)
+                    if (curr_depth_resolve_image_layout != vk_depth_resolve_image->c_attachment_image_layout) {
+                        m_image_barriers.emplace_back(
+                                //TODO:
+                                Sync{}, 
+                                Sync{
+                                    stage_flags,
+                                    vk::AccessFlagBits2::eDepthStencilAttachmentWrite
+                                },
+                                vk_depth_resolve_image,
+                                ImageSubresource{}
+                                    .SetAspectFlags(DnmRHI::AspectFlagBit::eDepth)
+                                    .SetBaseLayer(0)
+                                    .SetBaseMipmap(0)
+                                    .SetLayerCount(vk_depth_resolve_image->GetDesc().type == ImageType::e2D ? vk_depth_resolve_image->GetDesc().extent.depth : 1)
+                                    .SetMipmapCount(vk_depth_resolve_image->GetDesc().mipmap_count),
+                                curr_depth_resolve_image_layout,
+                                vk_depth_resolve_image->c_attachment_image_layout
+                        );
+                        SetImageLayout(vk_depth_resolve_image, vk_depth_resolve_image->c_attachment_image_layout);
+                    }
+                if (vk_stencil_resolve_image)
+                    if (curr_stencil_resolve_image_layout != vk_stencil_resolve_image->c_attachment_image_layout) {
+                        m_image_barriers.emplace_back(
+                                //TODO:
+                                Sync{}, 
+                                Sync{
+                                    stage_flags, 
+                                    vk::AccessFlagBits2::eDepthStencilAttachmentWrite
+                                },
+                                vk_stencil_resolve_image,
+                                ImageSubresource{}
+                                    .SetAspectFlags(DnmRHI::AspectFlagBit::eStencil)
+                                    .SetBaseLayer(0)
+                                    .SetBaseMipmap(0)
+                                    .SetLayerCount(vk_stencil_resolve_image->GetDesc().type == ImageType::e2D ? vk_stencil_resolve_image->GetDesc().extent.depth : 1)
+                                    .SetMipmapCount(vk_stencil_resolve_image->GetDesc().mipmap_count),
+                                curr_stencil_image_layout,
+                                vk_stencil_resolve_image->c_attachment_image_layout
+                        );
+                        SetImageLayout(vk_stencil_resolve_image, vk_stencil_resolve_image->c_attachment_image_layout, true);
+                    }
             }
 
             InternalBarrier();
@@ -294,7 +300,7 @@ namespace DnmRHI::Vk {
 
         for (const auto i : Counter(desc.attachments.size())) {
             const auto *vk_image = static_cast<const Vk::Image *>(desc.attachments[i].image_view->GetDesc().image);
-            const auto *vk_resolve_image = static_cast<const Vk::Image *>(desc.attachments[i].resolve_image_view->GetDesc().image);
+            const auto *vk_resolve_image = desc.attachments[i].resolve_image_view ? static_cast<const Vk::Image *>(desc.attachments[i].resolve_image_view->GetDesc().image) : nullptr;
 
             color_attachments[i] = vk::RenderingAttachmentInfo(
                 static_cast<const ImageView *>(desc.attachments[i].image_view)->GetImageView(),
@@ -314,8 +320,8 @@ namespace DnmRHI::Vk {
 
         if (desc.depth_stencil_attachment.image_view) {
             const auto *vk_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.image_view->GetDesc().image);
-            const auto *vk_resolve_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image);
-            const auto *vk_stencil_resolve_image = static_cast<const Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image);
+            const auto *vk_resolve_image = desc.depth_stencil_attachment.resolve_image_view ? static_cast<const Vk::Image *>(desc.depth_stencil_attachment.resolve_image_view->GetDesc().image) : nullptr;
+            const auto *vk_stencil_resolve_image = desc.depth_stencil_attachment.stencil_resolve_image_view ? static_cast<const Vk::Image *>(desc.depth_stencil_attachment.stencil_resolve_image_view->GetDesc().image) : nullptr;
 
             depth_attachment = vk::RenderingAttachmentInfo{
                 static_cast<const ImageView *>(desc.depth_stencil_attachment.image_view)->GetImageView(),
@@ -371,7 +377,7 @@ namespace DnmRHI::Vk {
                 static_cast<uint32_t>(desc.attachments.size()),
                 color_attachments.data(),
                 desc.depth_stencil_attachment.image_view ? &depth_attachment : nullptr,
-                desc.depth_stencil_attachment.image_view ? &stencil_attachment : nullptr
+                IsDepthStencilFormat(desc.depth_stencil_attachment.image_view->GetDesc().image->GetDesc().format) ? &stencil_attachment : nullptr
             }
         );
         return Result::eSuccess;
@@ -566,20 +572,23 @@ namespace DnmRHI::Vk {
         return Result::eSuccess;
     }
     Result CommandBuffer::IPrepareForPresent(SyncInfo before_sync, const DnmRHI::Image &swapchain_image) noexcept {
-        const auto *vk_image_ptr = static_cast<const Vk::Image *>(&swapchain_image);
-        if (!m_image_layouts.contains(vk_image_ptr)) return Result::eSuccess;
+        const auto &vk_image_ptr = static_cast<const Vk::Image &>(swapchain_image);
+        if (!m_image_layouts.contains(&vk_image_ptr)) return Result::eSuccess;
 
         m_image_barriers.emplace_back(ImageBarrierDesc{
                 To_Vk(before_sync),
                 Sync{},
-                vk_image_ptr,
-                ImageSubresource{}.SetLayerCount(0).SetMipmapCount(0),
-                m_image_layouts[vk_image_ptr][0],
+                &vk_image_ptr,
+                ImageSubresource{}
+                    .SetLayerCount(0)
+                    .SetMipmapCount(0)
+                    .SetAspectFlags(AspectFlagBit::eColor),
+                m_image_layouts[&vk_image_ptr][0],
                 vk::ImageLayout::ePresentSrcKHR
             });
 
         InternalBarrier();
-        m_used_swapchain_images.emplace_back(vk_image_ptr->GetSwapchain(), vk_image_ptr->GetSwapchainImageIndex());
+        m_used_swapchain_images.emplace_back(vk_image_ptr.GetSwapchain(), vk_image_ptr.GetSwapchainImageIndex());
         return Result::eSuccess;
     }
     // General Queue Commands
@@ -856,7 +865,10 @@ namespace DnmRHI::Vk {
                 Sync{},
                 To_Vk(desc.access_flags),
                 static_cast<const Vk::Image *>(desc.image),
-                ImageSubresource{}.SetLayerCount(0).SetMipmapCount(0),
+                ImageSubresource{}
+                    .SetLayerCount(0)
+                    .SetMipmapCount(0)
+                    .SetAspectFlags(FormatToVkAspect(vk_image.GetDesc().format)),
                 vk_image.IsSwapchainImage() ? vk::ImageLayout::ePresentSrcKHR : vk::ImageLayout::eUndefined,
                 vk_image.c_default_layout
             );

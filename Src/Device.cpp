@@ -72,11 +72,11 @@ namespace DnmRHI {
             is_valid = false;
         }
         // min align must 256 bytes for uniform buffer, d3d12 requirement
-        if (desc.flags.Has(BufferFlagBit::eUniform) && (desc.align >> 8) != 0) {
+        if (desc.flags.Has(BufferFlagBit::eUniform) && (desc.align >> 8) == 0) {
             is_valid = false;
         }
         // min align must 64 bytes for storage buffer
-        if (desc.flags.Has(BufferFlagBit::eStorage) && (desc.align >> 6) != 0) {
+        if (desc.flags.Has(BufferFlagBit::eStorage) && (desc.align >> 5) == 0) {
             is_valid = false;
         }
 
@@ -307,7 +307,7 @@ namespace DnmRHI {
             is_valid = false;
         }
 
-        if (CheckImageSubresource(device, *desc.image, desc.subresource)) {
+        if (!CheckImageSubresource(device, *desc.image, desc.subresource)) {
             is_valid = false;
         }
 

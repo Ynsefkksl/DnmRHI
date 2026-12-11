@@ -14,18 +14,18 @@ namespace DnmRHI {
     };
 
     enum class ColorSpaceFlagBit : u8 {
-        eLinear,
-        eSrgb,
+        eLinear = 1 << 0,
+        eSrgb = 2 << 0,
         //TODO: hdr things
     };
     using ColorSpaceFlags = Flags<ColorSpaceFlagBit>;
 
     enum class VSyncFlagBit : u8 {
-        eImmediate,
-        eFifo,
-        eMailbox, 
-        eFifoRelexed,
-        eFifoLastestReady
+        eImmediate = 1 << 0,
+        eFifo = 2 << 0,
+        eMailbox = 3 << 0,
+        eFifoRelexed = 4 << 0,
+        eFifoLastestReady = 5 << 0
     };
     using VSyncFlags = Flags<VSyncFlagBit>;
     
