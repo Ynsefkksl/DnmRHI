@@ -1696,11 +1696,11 @@ namespace DnmRHI::Vk {
             vk_signal_semaphores.reserve(vk_command_buffer->GetUsedSwapchainImages().size());
             vk_wait_semaphores.reserve(vk_command_buffer->GetUsedSwapchainImages().size());
             for (const auto &swapchain_image_info : vk_command_buffer->GetUsedSwapchainImages()) {
-                const auto &swapchain = *static_cast<const Vk::Swapchain *>(swapchain_image_info.swapchain);
+                auto &swapchain = *static_cast<Vk::Swapchain *>(swapchain_image_info.swapchain);
                 const auto vk_image_index = swapchain.GetVkImageIndex();
 
                 const auto swapchain_available_semaphore = swapchain.GetImageAvailableSemaphore()[swapchain_image_info.image_index];
-                const auto image_acquired_semaphore = swapchain.GetImageAcquireSemaphores()[swapchain.GetCurrentFrameIndex()];
+                const auto image_acquired_semaphore = swapchain.GetImageAcquireSemaphores()[swapchain.GetFrameIndex()];
 
                 vk_signal_semaphores.emplace_back(swapchain_available_semaphore, 0, vk::PipelineStageFlagBits2::eAllCommands);
                 vk_wait_semaphores.emplace_back(image_acquired_semaphore, 0, vk::PipelineStageFlagBits2::eAllCommands);
