@@ -39,6 +39,9 @@ namespace DnmRHI::Vk {
         virtual Result IBindIndexBuffer(const DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept override;
         virtual Result IBindPipeline(const DnmRHI::GraphicsPipeline &pipeline) noexcept override;
         virtual Result IPrepareForPresent(SyncInfo before_sync, const DnmRHI::Image &swapchain_image) noexcept override;
+
+        virtual Result IDispatchMesh(u32 x, u32 y, u32 z) noexcept override;
+        virtual Result IDispatchMeshIndirect(const DrawIndirectDesc &desc) noexcept override;
         // General Queue Commands
         
         // Compute Queue Commands

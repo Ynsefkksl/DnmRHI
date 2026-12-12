@@ -591,6 +591,30 @@ namespace DnmRHI::Vk {
         m_used_swapchain_images.emplace_back(vk_image_ptr.GetSwapchain(), vk_image_ptr.GetSwapchainImageIndex());
         return Result::eSuccess;
     }
+
+    Result CommandBuffer::IDispatchMesh(u32 x, u32 y, u32 z) noexcept {
+        c_command_buffer.drawMeshTasksEXT(x, y, z);
+        return Result::eSuccess;
+    }
+    Result CommandBuffer::IDispatchMeshIndirect(const DrawIndirectDesc &desc) noexcept {
+        const auto indirect_buffer = static_cast<const Buffer *>(desc.indirect_buffer)->GetBuffer();
+        if (desc.count_buffer == nullptr)
+            c_command_buffer.drawMeshTasksIndirectEXT(
+                indirect_buffer, 
+                desc.indirect_offset, 
+                desc.max_draw_or_draw_count,
+                desc.command_stride);
+        else
+            c_command_buffer.drawMeshTasksIndirectCountEXT(
+                indirect_buffer,
+                desc.indirect_offset,
+                static_cast<const Buffer *>(desc.count_buffer)->GetBuffer(),
+                desc.count_offset,
+                desc.max_draw_or_draw_count,
+                desc.command_stride
+            );
+        return Result::eSuccess;
+    }
     // General Queue Commands
     
     // Compute Queue Commands

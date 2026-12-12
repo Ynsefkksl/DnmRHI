@@ -420,6 +420,9 @@ namespace DnmRHI {
         virtual Result IBindIndexBuffer(const DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept = 0;
         virtual Result IBindPipeline(const DnmRHI::GraphicsPipeline &pipeline) noexcept = 0;
         virtual Result IPrepareForPresent(SyncInfo before_sync, const DnmRHI::Image &swapchain_image) noexcept = 0;
+
+        virtual Result IDispatchMesh(u32 x, u32 y, u32 z) noexcept = 0;
+        virtual Result IDispatchMeshIndirect(const DrawIndirectDesc &desc) noexcept = 0;
         // General Queue Commands
         
         // Compute Queue Commands

@@ -270,6 +270,34 @@ namespace DnmRHI {
 
         return IPrepareForPresent(before_sync, swapchain_image);
     }
+
+    Result CommandBuffer::DispatchMesh(u32 x, u32 y, u32 z) noexcept {
+        if (GetDevice().GetSettings().rhi_validation) {
+            if (!m_open) {
+                return Result::eInvalidUsage;
+            }
+
+            if (c_desc.queue_type != QueueType::eGeneral) {
+                return Result::eInvalidUsage;
+            }
+        }
+
+        return IDispatchMesh(x, y, z);
+    }
+    Result CommandBuffer::DispatchMeshIndirect(const DrawIndirectDesc &desc) noexcept {
+        if (GetDevice().GetSettings().rhi_validation) {
+            if (!m_open) {
+                return Result::eInvalidUsage;
+            }
+
+            if (c_desc.queue_type != QueueType::eGeneral) {
+                return Result::eInvalidUsage;
+            }
+        }
+
+        return IDispatchMeshIndirect(desc);
+    }
+
     // General Queue Commands
     
     // Compute Queue Commands
