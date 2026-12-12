@@ -120,20 +120,34 @@ namespace DnmRHI {
         constexpr auto &SetDstSyncInfo(SyncInfo sync_info) noexcept { this->dst_access = sync_info; return *this; }
     };
 
+    union ColorClearValue {
+        constexpr ColorClearValue() noexcept : uint_values{} {}
+        constexpr ColorClearValue(std::array<i32, 4> values) noexcept : int_values(values) {}
+        constexpr ColorClearValue(std::array<u32, 4> values) noexcept : uint_values(values) {}
+        constexpr ColorClearValue(std::array<f32, 4> values) noexcept : float_values(values) {}
+        constexpr ColorClearValue(i32 value) noexcept : int_values({value, value, value, value}) {}
+        constexpr ColorClearValue(u32 value) noexcept : uint_values({value, value, value, value}) {}
+        constexpr ColorClearValue(f32 value) noexcept : float_values({value, value, value, value}) {}
+
+        std::array<i32, 4> int_values;
+        std::array<u32, 4> uint_values;
+        std::array<f32, 4> float_values;
+    };
+
     struct ColorAttachment {
         const ImageView *image_view;
         const ImageView *resolve_image_view;
         ResolveModeFlagBit resolve_mode;
         AttachmentLoadOp load_op;
         AttachmentStoreOp store_op;
-        std::array<u32, 4> clear_value;
+        ColorClearValue clear_value;
 
         constexpr auto &SetImageView(const ImageView *image_view) noexcept { this->image_view = image_view; return *this; }
         constexpr auto &SetResolveImageView(const ImageView *image_view) noexcept { this->resolve_image_view = image_view; return *this; }
         constexpr auto &SetResolveMode(ResolveModeFlagBit mode) noexcept { this->resolve_mode = mode; return *this; }
         constexpr auto &SetLoadOp(AttachmentLoadOp op) noexcept { this->load_op = op; return *this; }
         constexpr auto &SetStoreOp(AttachmentStoreOp op) noexcept { this->store_op = op; return *this; }
-        constexpr auto &SetClearValue(std::array<u32, 4> value) noexcept { this->clear_value = value; return *this; }
+        constexpr auto &SetClearValue(ColorClearValue value) noexcept { this->clear_value = value; return *this; }
     };
 
     struct DepthStencilAttachment {

@@ -311,10 +311,10 @@ namespace DnmRHI::Vk {
                 To_Vk(desc.attachments[i].load_op),
                 To_Vk(desc.attachments[i].store_op),
                 vk::ClearValue{{
-                    desc.attachments[i].clear_value[0], 
-                    desc.attachments[i].clear_value[1], 
-                    desc.attachments[i].clear_value[2],
-                    desc.attachments[i].clear_value[3]}}
+                    desc.attachments[i].clear_value.uint_values[0], 
+                    desc.attachments[i].clear_value.uint_values[1], 
+                    desc.attachments[i].clear_value.uint_values[2],
+                    desc.attachments[i].clear_value.uint_values[3]}}
             );
         }
 
