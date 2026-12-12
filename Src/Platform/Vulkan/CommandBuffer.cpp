@@ -922,6 +922,8 @@ namespace DnmRHI::Vk {
             );
         }
 
+        if (m_vk_memory_barriers.empty() && m_vk_image_barriers.empty()) return;
+        
         c_command_buffer.pipelineBarrier2(
             vk::DependencyInfo{}
                 .setMemoryBarriers(m_vk_memory_barriers)
