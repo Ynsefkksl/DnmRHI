@@ -19,6 +19,7 @@ namespace DnmRHI {
     };
 
     struct VulkanSettings {
+        // descirptor heap and uniform buffer broken on slang https://github.com/shader-slang/slang/issues/14541
         b8 no_descriptor_heap:1 = true;
         b8 no_unified_image_layouts:1 = false;
         b8 no_maintenance9:1 = false;
