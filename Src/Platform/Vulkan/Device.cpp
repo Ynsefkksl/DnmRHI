@@ -1231,6 +1231,8 @@ namespace DnmRHI::Vk {
         u8 *const mapped_ptr = (desc.host_memory_usage != HostMemoryAccess::eNone) ? static_cast<u8 *>(alloc_info.pMappedData) : nullptr;
         const u64 device_address = (create_info.usage & vk::BufferUsageFlagBits::eShaderDeviceAddress) ? GetDevice().getBufferAddress(buffer) : u64{};
 
+        if (!desc.name.empty()) SET_DEBUG_NAME_VK_OBJECT(GetDevice(), buffer, desc.name.data());
+
         return new Buffer(*this, desc, buffer, alloc, mapped_ptr, device_address);
     }
     ResultOr<DnmRHI::Image *> Device::ICreateImage(const ImageDesc &desc) noexcept {
