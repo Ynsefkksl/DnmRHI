@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DnmRHI/Common/AspectFlags.hpp>
+#include <bit>
 
 namespace DnmRHI {
     enum class Subresource : u64 {};
@@ -10,8 +11,8 @@ namespace DnmRHI {
         constexpr BufferSubresource(Subresource subresource) noexcept {
             const u64 raw = static_cast<u64>(subresource);
 
-            offset = static_cast<u32>((raw >> 0)  & 0xFFFFFFFF);
-            size = static_cast<u32>((raw >> 32) & 0xFFFFFFFF);
+            offset = static_cast<u32>((raw >> (offsetof(BufferSubresource, offset) * 8))  & 0xFFFFFFFF);
+            size = static_cast<u32>((raw >> (offsetof(BufferSubresource, size) * 8)) & 0xFFFFFFFF);
         }
 
         u32 offset;
@@ -21,9 +22,7 @@ namespace DnmRHI {
         constexpr auto &SetSize(u32 size) noexcept { this->size = size; return *this; }
 
         constexpr operator Subresource() const noexcept { 
-            return static_cast<Subresource>(
-                (u64{offset} << 0) |
-                (u64{size} << 32)); 
+            return static_cast<Subresource>(std::bit_cast<u64>(*this)); 
         }
     };
 
@@ -32,11 +31,11 @@ namespace DnmRHI {
         constexpr ImageSubresource(Subresource subresource) noexcept {
             const u64 raw = static_cast<u64>(subresource);
 
-            base_layer = static_cast<decltype(base_layer)>((raw >> 0)  & 0xFF);
-            layer_count = static_cast<decltype(layer_count)>((raw >> 16)  & 0xFF);
-            mipmap_count = static_cast<decltype(mipmap_count)>((raw >> 32) & 0xFF);
-            base_mipmap = static_cast<decltype(base_mipmap)>((raw >> 40) & 0xFF);
-            aspect_flags = static_cast<decltype(aspect_flags)>((raw >> 48) & 0xFF);
+            base_layer = static_cast<decltype(base_layer)>((raw >> (offsetof(ImageSubresource, base_layer) * 8))  & 0xFF);
+            layer_count = static_cast<decltype(layer_count)>((raw >> (offsetof(ImageSubresource, layer_count) * 8))  & 0xFF);
+            mipmap_count = static_cast<decltype(mipmap_count)>((raw >> (offsetof(ImageSubresource, mipmap_count) * 8)) & 0xFF);
+            base_mipmap = static_cast<decltype(base_mipmap)>((raw >> (offsetof(ImageSubresource, base_mipmap) * 8)) & 0xFF);
+            aspect_flags = static_cast<decltype(aspect_flags)>((raw >> (offsetof(ImageSubresource, aspect_flags) * 8)) & 0xFF);
         }
 
         u16 base_layer{0};
@@ -52,12 +51,7 @@ namespace DnmRHI {
         constexpr auto &SetAspectFlags(AspectFlags aspect_flags) noexcept { this->aspect_flags = aspect_flags; return *this; }
 
         constexpr operator Subresource() const noexcept {
-            return static_cast<Subresource>(
-                (u64{base_layer} << 0) |
-                (u64{layer_count} << 16) |
-                (u64{mipmap_count} << 32) |
-                (u64{base_mipmap} << 40) |
-                (u64{AspectFlags::Type(aspect_flags)} << 48)); 
+            return static_cast<Subresource>(std::bit_cast<u64>(*this)); 
         }
     };
 }

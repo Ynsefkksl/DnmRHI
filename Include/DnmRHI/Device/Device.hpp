@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DnmRHI/Common/Subresource.hpp>
+#include <DnmRHI/Shader/Desc.hpp>
 #include <DnmRHI/Common/ShaderStages.hpp>
 #include <DnmRHI/Shader/Shader.hpp>
 #include <DnmRHI/Image/SampleCount.hpp>
@@ -154,6 +155,7 @@ namespace DnmRHI {
         [[nodiscard]] ResultOr<ImageView *> CreateImageView(const ImageViewDesc &desc) noexcept;
 
         [[nodiscard]] ResultOr<Shader> CompileShader(const ShaderDesc &desc) noexcept;
+        [[nodiscard]] Result AddModule(const ModuleDesc &desc) noexcept;
 
         Result WriteUniformBufferDescriptor(u32 index, const DnmRHI::Buffer &buffer, Subresource subresource) noexcept;
         Result WriteSampledImageDescriptor(u32 index, const DnmRHI::ImageView &image_view) noexcept;

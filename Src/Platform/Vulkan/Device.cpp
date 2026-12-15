@@ -1163,7 +1163,7 @@ namespace DnmRHI::Vk {
         if (desc.flags.Has(BufferFlagBit::eStorage))
             usage_flags |= {vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eShaderDeviceAddress};
         if (desc.flags.Has(BufferFlagBit::eUniform))
-            usage_flags |= vk::BufferUsageFlagBits::eUniformBuffer;
+            usage_flags |= vk::BufferUsageFlagBits::eUniformBuffer | vk::BufferUsageFlagBits::eShaderDeviceAddress;
         if (desc.flags.Has(BufferFlagBit::eCopySrc))
             usage_flags |= vk::BufferUsageFlagBits::eTransferSrc;
         if (desc.flags.Has(BufferFlagBit::eCopyDst))

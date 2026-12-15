@@ -282,7 +282,7 @@ namespace DnmRHI::Vk {
     void DescriptorManagerBuffer::WriteResourceDescriptor(u32 index, vk::DescriptorType type, vk::DescriptorDataEXT data) const noexcept {
         m_device.GetDevice().getDescriptorEXT(
                 vk::DescriptorGetInfoEXT{}.setType(type).setData(data),
-                1, 
+                c_resource_dst_size, 
                 GetResourceHostPtr() + (index * c_resource_dst_size)
             );
     }
@@ -291,7 +291,7 @@ namespace DnmRHI::Vk {
         const auto descriptor_buffer_info
             = vk::DescriptorAddressInfoEXT{}
                 .setAddress(buffer.GetDeviceAddress() + subresource.offset)
-                .setRange(subresource.size)
+                .setRange(subresource.size ? subresource.size : buffer.GetDesc().size)
                 ;
 
         WriteResourceDescriptor(index, vk::DescriptorType::eUniformBuffer, &descriptor_buffer_info);
@@ -400,7 +400,7 @@ namespace DnmRHI::Vk {
         const auto device_adress_range
             = vk::DeviceAddressRangeEXT{}
                 .setAddress(buffer.GetDeviceAddress() + subresource.offset)
-                .setSize(subresource.size)
+                .setSize(subresource.size ? subresource.size : buffer.GetDesc().size)
                 ;
 
         const auto descriptor_info 
@@ -414,7 +414,6 @@ namespace DnmRHI::Vk {
             {{
                 GetResourceHostPtr() + (index * c_resource_dst_size), 
                 c_resource_dst_size}});
-        return vk::Result::eSuccess;
     }
 
     vk::Result DescriptorManagerHeap::WriteSampledImageDescriptor(u32 index, const ImageView &image_view) const noexcept {

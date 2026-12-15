@@ -668,6 +668,38 @@ namespace DnmRHI {
         }
     }
 
+    Result Device::AddModule(const ModuleDesc &desc) noexcept {
+        Slang::ComPtr<slang::IModule> slang_module;
+
+        {
+            for (const auto i : Counter(m_compiler_session->getLoadedModuleCount())) {
+                auto *module_ = m_compiler_session->getLoadedModule(i);
+                if (std::string(module_->getName()) == desc.module_name)
+                    slang_module = module_; 
+            }
+
+            if (!slang_module) {
+                auto *blob = slang_createBlob(desc.byte_code.data(), desc.byte_code.size());
+    
+                Slang::ComPtr<slang::IBlob> diagnostics_blob;
+                slang_module = m_compiler_session->loadModuleFromSource(
+                    desc.module_name.data(), 
+                    nullptr, 
+                    blob, 
+                    diagnostics_blob.writeRef());
+                if (diagnostics_blob) {
+                    // TODO: fix massage ids
+                    Message(!slang_module ? MessageSeverity::eError : MessageSeverity::eWarning, MessageCategory::eShaderCompiler, 
+                        MessageID{0}, std::string_view{static_cast<const char *>(diagnostics_blob->getBufferPointer()), diagnostics_blob->getBufferSize()});
+                    if (!slang_module) {
+                        return Result::eCompileError;
+                    }
+                }
+            }
+        }
+        return Result::eSuccess;
+    }
+
     Result Device::WriteUniformBufferDescriptor(u32 index, const DnmRHI::Buffer &buffer, Subresource subresource) noexcept {
         BufferSubresource subres(subresource);
         
@@ -680,7 +712,7 @@ namespace DnmRHI {
                 return Result::eInvalidParameter;
             }
 
-            if (CheckBufferSubresource(*this, buffer, subres)) {
+            if (!CheckBufferSubresource(*this, buffer, subres)) {
                 return Result::eInvalidParameter;
             }
         }
