@@ -393,8 +393,8 @@ namespace DnmRHI {
         if (flags & VSyncFlagBit::eImmediate) result += "Immediate | ";
         if (flags & VSyncFlagBit::eFifo) result += "Fifo | ";
         if (flags & VSyncFlagBit::eMailbox) result += "Mailbox | ";
-        if (flags & VSyncFlagBit::eFifoRelexed) result += "Fifo Relaxed | ";
-        if (flags & VSyncFlagBit::eFifoLastestReady) result += "Fifo Latest Ready | ";
+        if (flags & VSyncFlagBit::eFifoRelaxed) result += "Fifo Relaxed | ";
+        if (flags & VSyncFlagBit::eFifoLatestReady) result += "Fifo Latest Ready | ";
         if (result.empty()) return "None";
         result.resize(result.size() - 3);
         return result;

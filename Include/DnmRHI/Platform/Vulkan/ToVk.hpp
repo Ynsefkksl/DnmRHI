@@ -483,8 +483,8 @@ namespace DnmRHI::Vk {
             case VSyncFlagBit::eImmediate: return vk::PresentModeKHR::eImmediate;
             case VSyncFlagBit::eFifo: return vk::PresentModeKHR::eFifo;
             case VSyncFlagBit::eMailbox: return vk::PresentModeKHR::eMailbox;
-            case VSyncFlagBit::eFifoRelexed: return vk::PresentModeKHR::eFifoRelaxed;
-            case VSyncFlagBit::eFifoLastestReady: return vk::PresentModeKHR::eFifoLatestReady;
+            case VSyncFlagBit::eFifoRelaxed: return vk::PresentModeKHR::eFifoRelaxed;
+            case VSyncFlagBit::eFifoLatestReady: return vk::PresentModeKHR::eFifoLatestReady;
         }
         std::unreachable();
     }
@@ -527,8 +527,8 @@ namespace DnmRHI::Vk {
             case vk::PresentModeKHR::eImmediate: return VSyncFlagBit::eImmediate;
             case vk::PresentModeKHR::eFifo: return VSyncFlagBit::eFifo;
             case vk::PresentModeKHR::eMailbox: return VSyncFlagBit::eMailbox;
-            case vk::PresentModeKHR::eFifoRelaxed: return VSyncFlagBit::eFifoRelexed;
-            case vk::PresentModeKHR::eFifoLatestReady: return VSyncFlagBit::eFifoLastestReady;
+            case vk::PresentModeKHR::eFifoRelaxed: return VSyncFlagBit::eFifoRelaxed;
+            case vk::PresentModeKHR::eFifoLatestReady: return VSyncFlagBit::eFifoLatestReady;
             default: return VSyncFlagBit::eImmediate;
         }
     }

@@ -15,17 +15,17 @@ namespace DnmRHI {
 
     enum class ColorSpaceFlagBit : u8 {
         eLinear = 1 << 0,
-        eSrgb = 2 << 0,
+        eSrgb = 1 << 1,
         //TODO: hdr things
     };
     using ColorSpaceFlags = Flags<ColorSpaceFlagBit>;
 
     enum class VSyncFlagBit : u8 {
         eImmediate = 1 << 0,
-        eFifo = 2 << 0,
-        eMailbox = 3 << 0,
-        eFifoRelexed = 4 << 0,
-        eFifoLastestReady = 5 << 0
+        eFifo = 1 << 1,
+        eMailbox = 1 << 2,
+        eFifoRelaxed = 1 << 3,
+        eFifoLatestReady = 1 << 4
     };
     using VSyncFlags = Flags<VSyncFlagBit>;
     
