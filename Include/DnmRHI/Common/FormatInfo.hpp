@@ -24,7 +24,7 @@ namespace DnmRHI {
         u8 bit_per_pixel{};
     };
 
-    constexpr auto FormatChannelCount(Format format) noexcept {
+    constexpr auto GetFormatChannelCount(Format format) noexcept {
         switch (format) {
             case Format::eUndefined: return 0u;
 
@@ -98,7 +98,7 @@ namespace DnmRHI {
         std::unreachable();
     }
 
-    constexpr auto FormatDataType(Format format) noexcept {
+    constexpr auto GetFormatDataType(Format format) noexcept {
         switch (format) {
             case Format::eUndefined: return FormatDataType::eUndefined;
             
@@ -175,7 +175,7 @@ namespace DnmRHI {
         std::unreachable();
     }
 
-    constexpr auto FormatSize(Format format) noexcept {
+    constexpr auto GetFormatSize(Format format) noexcept {
         switch (format) {
             case Format::eUndefined:
             case Format::eBC1_Rgba_Unorm:
@@ -250,7 +250,7 @@ namespace DnmRHI {
         std::unreachable();
     }
 
-    constexpr auto FormatBlockSize(Format format) noexcept {
+    constexpr auto GetFormatBlockSize(Format format) noexcept {
         switch (format) {
             case Format::eUndefined:
             case Format::eR8_Unorm:
@@ -323,7 +323,7 @@ namespace DnmRHI {
     }
 
     // for compressed formats
-    constexpr auto FormatBitPerPixel(Format format) noexcept {
+    constexpr auto GetFormatBitPerPixel(Format format) noexcept {
         switch (format) {
             case Format::eUndefined:
             case Format::eR8_Unorm:
@@ -408,6 +408,6 @@ namespace DnmRHI {
     }
 
     constexpr auto IsCompressedFormat(Format format) noexcept {
-        return FormatBitPerPixel(format) > 0;
+        return GetFormatBitPerPixel(format) > 0;
     }
 }

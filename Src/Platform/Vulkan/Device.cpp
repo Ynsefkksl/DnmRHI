@@ -13,7 +13,6 @@
 #include <slang/slang-com-ptr.h>
 #include <slang/slang-com-helper.h>
 
-#include <set>
 #include <vector>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
@@ -258,6 +257,7 @@ namespace DnmRHI {
                 if (!features.sampleRateShading) continue;
                 if (!features.textureCompressionBC) continue;
                 if (!features.shaderInt16) continue;
+                if (!features.geometryShader) continue;
                 if (!features.shaderSampledImageArrayDynamicIndexing) continue;
                 if (!features.shaderStorageImageArrayDynamicIndexing) continue;
                 if (!features.shaderUniformBufferArrayDynamicIndexing) continue;
@@ -913,6 +913,7 @@ namespace DnmRHI::Vk {
         features2.features.sampleRateShading = true;
         features2.features.textureCompressionBC = true;
         features2.features.shaderInt16 = true;
+        features2.features.geometryShader = true;
         features2.features.shaderSampledImageArrayDynamicIndexing = true;
         features2.features.shaderStorageImageArrayDynamicIndexing = true;
         features2.features.shaderUniformBufferArrayDynamicIndexing = true;
