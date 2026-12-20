@@ -518,6 +518,8 @@ namespace DnmRHI::Vk {
             case vk::Result::eErrorOutOfDeviceMemory: return Result::eOutOfDeviceMemory;
             case vk::Result::eErrorDeviceLost: return Result::eDeviceLost;
             case vk::Result::eTimeout: return Result::eTimeout;
+            case vk::Result::eErrorOutOfDateKHR: return Result::eSwapchainOutOfDate;
+            case vk::Result::eSuboptimalKHR: return Result::eSwapchainOutOfDate;
             default: return Result::eUnknown;
         }
     }

@@ -54,6 +54,7 @@ namespace DnmRHI {
         eOutOfSystemMemory = -5,
         eOutOfDeviceMemory = -6,
         eDeviceLost = -7,
+        eSwapchainOutOfDate = -8,
         eUnknown = -9
     };
 

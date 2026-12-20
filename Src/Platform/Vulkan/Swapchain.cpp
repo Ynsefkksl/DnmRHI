@@ -225,11 +225,19 @@ namespace DnmRHI::Vk {
     }
 
     ResultOr<u32> Swapchain::IAcquireNextImage() noexcept {
-        const auto vk_image_index = 
+        const auto res_or_index = 
             GetVkDevice.GetDevice().acquireNextImageKHR(m_swapchain, UINT64_MAX, 
-                m_image_acquire_semaphores[m_frame_index], nullptr).value;
+                m_image_acquire_semaphores[m_frame_index], nullptr);
+        
+        if (!res_or_index.has_value()) {
+            GetDevice().Message(MessageSeverity::eError, MessageCategory::eGraphicsBackend, MessageID{0}, 
+                std::format("Failed to acquire next image, vk::Result: {}", vk::to_string(res_or_index.result)));
+            return std::unexpected{Vk_To(res_or_index.result)};
+        }
+        if (res_or_index.result == vk::Result::eSuboptimalKHR || res_or_index.result == vk::Result::eErrorOutOfDateKHR)
+            return std::unexpected{Result::eSwapchainOutOfDate};
 
-        m_vk_image_index = vk_image_index;
+        m_vk_image_index = res_or_index.value;
         return m_vk_image_index;
     }
 

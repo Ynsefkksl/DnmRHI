@@ -5,6 +5,22 @@
 #include <DnmRHI/Common/FormatInfo.hpp>
 
 namespace DnmRHI {
+    constexpr std::string_view ToString(Result result) noexcept {
+        switch (result) {
+            case Result::eSuccess: return "Success";
+            case Result::eOutOfSystemMemory: return "Out of System Memory";
+            case Result::eOutOfDeviceMemory: return "Out of Device Memory";
+            case Result::eDeviceLost: return "Device Lost";
+            case Result::eTimeout: return "Timeout";
+            case Result::eSwapchainOutOfDate: return "Swapchain Out of Date";
+            case Result::eUnknown: return "Unknown";
+            case Result::eCompileError: return "Compile Error";
+            case Result::eUnsupportedFeature: return "Unsupported Feature";
+            case Result::eInvalidParameter: return "Invalid Parameter";
+            case Result::eInvalidUsage: return "Invalid Usage";
+        }
+    }
+
     constexpr std::string_view ToString(MessageSeverity severity) noexcept {
         switch (severity) {
             case MessageSeverity::eInfo: return "Info";
