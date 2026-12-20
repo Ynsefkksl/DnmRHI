@@ -1,4 +1,4 @@
-#include "DnmRHI/Utility/Counter.hpp"
+#include <DnmRHI/Utility/Counter.hpp>
 #include <DnmRHI/Platform/Vulkan/CommandBuffer.hpp>
 #include <DnmRHI/Platform/Vulkan/GraphicsPipeline.hpp>
 #include <DnmRHI/Platform/Vulkan/ComputePipeline.hpp>
@@ -918,6 +918,17 @@ namespace DnmRHI::Vk {
     }
     Result CommandBuffer::IEndDebugMarker() noexcept {
         c_command_buffer.endDebugUtilsLabelEXT();
+        return Result::eSuccess;
+    }
+
+    Result CommandBuffer::IExecuteSecondaryCommandBuffers(std::span<const DnmRHI::CommandBuffer * const> command_buffers) noexcept {
+        std::vector<vk::CommandBuffer> vk_command_buffers;
+        vk_command_buffers.reserve(command_buffers.size());
+
+        for (const auto *command_buffer : command_buffers)
+            vk_command_buffers.emplace_back(static_cast<const Vk::CommandBuffer *>(command_buffer)->GetCommandBuffer());
+
+        c_command_buffer.executeCommands(vk_command_buffers);
         return Result::eSuccess;
     }
 

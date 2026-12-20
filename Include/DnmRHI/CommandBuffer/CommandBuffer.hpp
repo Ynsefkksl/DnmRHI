@@ -346,10 +346,10 @@ namespace DnmRHI {
         Result BlitImage(const BlitImageDesc &desc) noexcept;
         Result ResolveImage(const ResolveImageDesc &desc) noexcept;
 
-        Result BindIndexBuffer(Buffer &buffer, u64 offset, IndexType index_type) noexcept;
-        Result BindPipeline(const GraphicsPipeline &pipeline) noexcept;
+        Result BindIndexBuffer(DnmRHI::Buffer &buffer, u64 offset, IndexType index_type) noexcept;
+        Result BindPipeline(const DnmRHI::GraphicsPipeline &pipeline) noexcept;
 
-        Result PrepareForPresent(SyncInfo before_sync, const Image &swapchain_image) noexcept;
+        Result PrepareForPresent(SyncInfo before_sync, const DnmRHI::Image &swapchain_image) noexcept;
 
         Result DispatchMesh(u32 x, u32 y, u32 z) noexcept;
         Result DispatchMeshIndirect(const DrawIndirectDesc &desc) noexcept;
@@ -357,16 +357,16 @@ namespace DnmRHI {
         
         // Compute Queue Commands
         Result Dispatch(u32 x, u32 y, u32 z) noexcept;
-        Result DispatchIndirect(Buffer &buffer, u32 offset) noexcept;
+        Result DispatchIndirect(DnmRHI::Buffer &buffer, u32 offset) noexcept;
 
-        Result BeginConditionalRendering(Buffer &buffer, u32 offset, bool is_inverted) noexcept;
+        Result BeginConditionalRendering(DnmRHI::Buffer &buffer, u32 offset, bool is_inverted) noexcept;
         Result EndConditionalRendering() noexcept;
 
         Result PushConstant(const auto &data, u32 offset) noexcept {
             return PushConstant(&data, sizeof(PureType<decltype(data)>), offset);
         }
         Result PushConstant(const void *data, u32 size, u32 offset) noexcept;
-        Result BindPipeline(const ComputePipeline &pipeline) noexcept;
+        Result BindPipeline(const DnmRHI::ComputePipeline &pipeline) noexcept;
         // Compute Queue Commands
 
         // Copy Queue Commands
@@ -393,6 +393,11 @@ namespace DnmRHI {
 
         Result BeginDebugMarker(std::string_view name, std::array<u8, 4> color) noexcept;
         Result EndDebugMarker() noexcept;
+
+        Result ExecuteSecondaryCommandBuffers(std::span<const DnmRHI::CommandBuffer * const> command_buffers) noexcept;
+        Result ExecuteSecondaryCommandBuffers(std::initializer_list<const DnmRHI::CommandBuffer * const> command_buffers) noexcept {
+            return ExecuteSecondaryCommandBuffers(std::span(command_buffers));
+        }
 
         [[nodiscard]] const auto &GetDesc() const noexcept { return c_desc; }
     protected:
@@ -448,6 +453,8 @@ namespace DnmRHI {
 
         virtual Result IBeginDebugMarker(std::string_view name, std::array<u8, 4> color) noexcept = 0;
         virtual Result IEndDebugMarker() noexcept = 0;
+
+        virtual Result IExecuteSecondaryCommandBuffers(std::span<const DnmRHI::CommandBuffer * const> command_buffers) noexcept = 0;
 
         const CommandBufferDesc c_desc;
         std::vector<DnmRHI::Object *> m_used_objects;

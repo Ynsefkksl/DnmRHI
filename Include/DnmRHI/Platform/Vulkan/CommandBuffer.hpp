@@ -68,6 +68,8 @@ namespace DnmRHI::Vk {
         virtual Result IBeginDebugMarker(std::string_view name, std::array<u8, 4> color) noexcept override;
         virtual Result IEndDebugMarker() noexcept override;
 
+        virtual Result IExecuteSecondaryCommandBuffers(std::span<const DnmRHI::CommandBuffer * const> command_buffers) noexcept override;
+
         [[nodiscard]] auto GetCommandBuffer() const noexcept { return c_command_buffer; }
         [[nodiscard]] auto GetCommandPool() const noexcept { return c_command_pool; }
 

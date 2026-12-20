@@ -504,4 +504,23 @@ namespace DnmRHI {
         m_in_debug_marker = false;
         return IEndDebugMarker();
     }
+
+    Result CommandBuffer::ExecuteSecondaryCommandBuffers(std::span<const CommandBuffer * const> command_buffers) noexcept {
+        if (GetDevice().GetSettings().rhi_validation) {
+            if (!m_open) {
+                return Result::eInvalidUsage;
+            }
+        }
+
+        for (const auto *cmd_buffer : command_buffers) {
+            if (!cmd_buffer) return Result::eInvalidParameter;
+            if (cmd_buffer->GetDesc().type != CommandBufferType::eSecondary)
+                return Result::eInvalidParameter;
+            if (cmd_buffer->GetDesc().queue_type != c_desc.queue_type)
+                return Result::eInvalidParameter;
+        }
+
+        return IExecuteSecondaryCommandBuffers(command_buffers);
+    }
+
 }
